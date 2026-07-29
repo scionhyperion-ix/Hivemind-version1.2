@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:drift/drift.dart' show Value, Expression, OrderingTerm;
+import 'package:drift/drift.dart' show Value, Expression, OrderingTerm, countAll;
 import '../database/database.dart';
 import '../main.dart';
 import '../services/accessibility_service.dart';
@@ -48,6 +48,15 @@ class _TagsPageState extends State<TagsPage> {
       ),
       builder: (context) => _TagModal(tag: tag),
     );
+  }
+
+  Future<int> _memberCountForTag(int tagId) {
+    final countExp = countAll();
+    return (db.selectOnly(db.alterTags)
+          ..addColumns([countExp])
+          ..where(db.alterTags.tagId.equals(tagId)))
+        .map((row) => row.read(countExp) ?? 0)
+        .getSingle();
   }
 
   @override
@@ -216,6 +225,17 @@ class _TagsPageState extends State<TagsPage> {
                               const SizedBox(width: 4),
                               Icon(Icons.chevron_right, color: colour),
                             ],
+                          ),
+                          subtitle: FutureBuilder<int>(
+                            future: _memberCountForTag(tag.tagId),
+                            builder: (context, countSnapshot) {
+                              final count = countSnapshot.data;
+                              if (count == null) return const SizedBox.shrink();
+                              return Text(
+                                count == 1 ? '1 member' : '$count members',
+                                style: TextStyle(color: a11y.secondaryText, fontSize: 12),
+                              );
+                            },
                           ),
                           title: Text(tag.name,
                               style: TextStyle(
