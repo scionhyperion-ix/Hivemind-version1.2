@@ -19,6 +19,9 @@ class _TagsPageState extends State<TagsPage> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
 
+  bool _selectMode = false;
+  final Set<int> _selected = {};
+
   @override
   void initState() {
     super.initState();
@@ -59,6 +62,51 @@ class _TagsPageState extends State<TagsPage> {
         .getSingle();
   }
 
+  Future<void> _deleteTag(int tagId) async {
+    await (db.delete(db.alterTags)..where((at) => at.tagId.equals(tagId)))
+        .go();
+    await (db.delete(db.tags)..where((t) => t.tagId.equals(tagId))).go();
+  }
+
+  Future<void> _bulkDeleteSelected(List<Tag> allTags) async {
+    final a11y = context.read<AccessibilityService>();
+    final count = _selected.length;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: a11y.cardBackground,
+        title: Text('Delete $count tag${count == 1 ? '' : 's'}?',
+            style: TextStyle(color: a11y.primaryText)),
+        content: Text(
+          'This will remove ${count == 1 ? 'this tag' : 'these tags'} from all members. This can\'t be undone.',
+          style: TextStyle(color: a11y.secondaryText),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child:
+                Text('Cancel', style: TextStyle(color: a11y.secondaryText)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete',
+                style: TextStyle(color: Color(0xFFFF6B6B))),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    for (final tagId in _selected) {
+      await _deleteTag(tagId);
+    }
+    if (!mounted) return;
+    setState(() {
+      _selected.clear();
+      _selectMode = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final a11y = context.watch<AccessibilityService>();
@@ -66,16 +114,42 @@ class _TagsPageState extends State<TagsPage> {
       backgroundColor: a11y.scaffoldBackground,
       appBar: AppBar(
         backgroundColor: a11y.cardBackground2,
-        title: Text('Tags',
+        title: Text(
+            _selectMode ? '${_selected.length} selected' : 'Tags',
             style: TextStyle(
                 color: a11y.primaryText, fontWeight: FontWeight.w800)),
         iconTheme: IconThemeData(color: a11y.primaryColor),
+        actions: [
+          if (_selectMode) ...[
+            IconButton(
+              icon: Icon(Icons.close, color: a11y.primaryText),
+              tooltip: 'Cancel',
+              onPressed: () => setState(() {
+                _selected.clear();
+                _selectMode = false;
+              }),
+            ),
+          ],
+        ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _openModal(),
-        backgroundColor: a11y.primaryColor,
-        child: const Icon(Icons.add, color: Colors.white),
-      ),
+      floatingActionButton: _selectMode
+          ? (_selected.isNotEmpty
+              ? FloatingActionButton.extended(
+                  onPressed: () async {
+                    final all = await _tagsStream.first;
+                    _bulkDeleteSelected(all);
+                  },
+                  backgroundColor: const Color(0xFFFF6B6B),
+                  icon: const Icon(Icons.delete_outline, color: Colors.white),
+                  label: Text('Delete ${_selected.length}',
+                      style: const TextStyle(color: Colors.white)),
+                )
+              : null)
+          : FloatingActionButton(
+              onPressed: () => _openModal(),
+              backgroundColor: a11y.primaryColor,
+              child: const Icon(Icons.add, color: Colors.white),
+            ),
       body: Column(
         children: [
           // ── Search bar ──────────────────────────────────────────────
@@ -106,6 +180,49 @@ class _TagsPageState extends State<TagsPage> {
               ),
             ),
           ),
+          // ── Select-all row (only in select mode) ───────────────────
+          if (_selectMode)
+            StreamBuilder<List<Tag>>(
+              stream: _tagsStream,
+              builder: (context, snapshot) {
+                final all = snapshot.data ?? [];
+                final tags = _searchQuery.isEmpty
+                    ? all
+                    : all
+                        .where((t) =>
+                            t.name.toLowerCase().contains(_searchQuery))
+                        .toList();
+                final allSelected = tags.isNotEmpty &&
+                    tags.every((t) => _selected.contains(t.tagId));
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => setState(() {
+                          if (allSelected) {
+                            _selected
+                                .removeWhere((id) => tags.any((t) => t.tagId == id));
+                          } else {
+                            _selected.addAll(tags.map((t) => t.tagId));
+                          }
+                        }),
+                        icon: Icon(
+                            allSelected
+                                ? Icons.deselect
+                                : Icons.select_all,
+                            color: a11y.primaryColor,
+                            size: 18),
+                        label: Text(
+                            allSelected ? 'Deselect all' : 'Select all',
+                            style: TextStyle(color: a11y.primaryColor)),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           // ── Tag list ────────────────────────────────────────────────
           Expanded(
             child: StreamBuilder<List<Tag>>(
@@ -143,6 +260,97 @@ class _TagsPageState extends State<TagsPage> {
                   itemBuilder: (context, index) {
                     final tag = tags[index];
                     final colour = _parseColour(tag.colour);
+                    final isSelected = _selected.contains(tag.tagId);
+
+                    final tile = GestureDetector(
+                      onLongPress: () => setState(() {
+                        _selectMode = true;
+                        _selected.add(tag.tagId);
+                      }),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? colour.withValues(alpha: 0.15)
+                              : a11y.cardBackground,
+                          borderRadius: BorderRadius.circular(16),
+                          border: isSelected
+                              ? Border.all(color: colour, width: 1.5)
+                              : null,
+                        ),
+                        child: ListTile(
+                          onTap: _selectMode
+                              ? () => setState(() {
+                                    if (isSelected) {
+                                      _selected.remove(tag.tagId);
+                                    } else {
+                                      _selected.add(tag.tagId);
+                                    }
+                                    if (_selected.isEmpty) {
+                                      _selectMode = false;
+                                    }
+                                  })
+                              : () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          TagDetailPage(tag: tag))),
+                          leading: isSelected
+                              ? CircleAvatar(
+                                  radius: 8,
+                                  backgroundColor: colour,
+                                  child: const Icon(Icons.check,
+                                      color: Colors.white, size: 12),
+                                )
+                              : Container(
+                                  width: 16,
+                                  height: 16,
+                                  decoration: BoxDecoration(
+                                    color: colour,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                          trailing: _selectMode
+                              ? null
+                              : Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: Icon(Icons.edit_outlined,
+                                          color: colour, size: 18),
+                                      onPressed: () => _openModal(tag: tag),
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(Icons.chevron_right, color: colour),
+                                  ],
+                                ),
+                          subtitle: FutureBuilder<int>(
+                            future: _memberCountForTag(tag.tagId),
+                            builder: (context, countSnapshot) {
+                              final count = countSnapshot.data;
+                              if (count == null) return const SizedBox.shrink();
+                              return Text(
+                                count == 1 ? '1 member' : '$count members',
+                                style: TextStyle(color: a11y.secondaryText, fontSize: 12),
+                              );
+                            },
+                          ),
+                          title: Text(tag.name,
+                              style: TextStyle(
+                                  color: a11y.primaryText,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    );
+
+                    // Swipe-to-delete stays available for the single-tag
+                    // case, but is disabled while in bulk select mode to
+                    // avoid conflicting gestures.
+                    if (_selectMode) return tile;
+
                     return Dismissible(
                       key: ValueKey(tag.tagId),
                       direction: DismissDirection.endToStart,
@@ -184,65 +392,8 @@ class _TagsPageState extends State<TagsPage> {
                           ),
                         );
                       },
-                      onDismissed: (_) async {
-                        await (db.delete(db.alterTags)
-                              ..where((at) => at.tagId.equals(tag.tagId)))
-                            .go();
-                        await (db.delete(db.tags)
-                              ..where((t) => t.tagId.equals(tag.tagId)))
-                            .go();
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        decoration: BoxDecoration(
-                          color: a11y.cardBackground,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: ListTile(
-                          onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) =>
-                                      TagDetailPage(tag: tag))),
-                          leading: Container(
-                            width: 16,
-                            height: 16,
-                            decoration: BoxDecoration(
-                              color: colour,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: Icon(Icons.edit_outlined,
-                                    color: colour, size: 18),
-                                onPressed: () => _openModal(tag: tag),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(Icons.chevron_right, color: colour),
-                            ],
-                          ),
-                          subtitle: FutureBuilder<int>(
-                            future: _memberCountForTag(tag.tagId),
-                            builder: (context, countSnapshot) {
-                              final count = countSnapshot.data;
-                              if (count == null) return const SizedBox.shrink();
-                              return Text(
-                                count == 1 ? '1 member' : '$count members',
-                                style: TextStyle(color: a11y.secondaryText, fontSize: 12),
-                              );
-                            },
-                          ),
-                          title: Text(tag.name,
-                              style: TextStyle(
-                                  color: a11y.primaryText,
-                                  fontWeight: FontWeight.w700)),
-                        ),
-                      ),
+                      onDismissed: (_) => _deleteTag(tag.tagId),
+                      child: tile,
                     );
                   },
                 );

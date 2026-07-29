@@ -16,6 +16,8 @@ class FrontingPage extends StatefulWidget {
 }
 
 class _FrontingPageState extends State<FrontingPage> {
+    bool _selectMode = false;
+    final Set<int> _selectedEntryIds = {};
   Stream<List<FrontEntry>> get _activeFrontersStream =>
       (db.select(db.frontEntries)
             ..where((f) =>
@@ -37,6 +39,50 @@ class _FrontingPageState extends State<FrontingPage> {
           ..where((a) => a.alterId.isIn(ids)))
         .get();
     return {for (final a in alters) a.alterId: a};
+  }
+  Future<void> _bulkDeleteSelected() async {
+    final a11y = context.read<AccessibilityService>();
+    final count = _selectedEntryIds.length;
+    if (count == 0) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: a11y.cardBackground,
+        title: Text('Delete $count front ${count == 1 ? 'entry' : 'entries'}?',
+            style: TextStyle(color: a11y.primaryText)),
+        content: Text(
+          'This cannot be undone.',
+          style: TextStyle(color: a11y.secondaryText),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Cancel', style: TextStyle(color: a11y.secondaryText)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete',
+                style: TextStyle(color: Color(0xFFFF6B6B))),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    final ids = _selectedEntryIds.toList();
+    await db.transaction(() async {
+      for (final id in ids) {
+        await (db.delete(db.frontEntries)..where((f) => f.entryId.equals(id)))
+            .go();
+      }
+    });
+
+    if (mounted) {
+      setState(() {
+        _selectedEntryIds.clear();
+        _selectMode = false;
+      });
+    }
   }
 
   Color _parseColour(String? hex) {
@@ -128,14 +174,24 @@ class _FrontingPageState extends State<FrontingPage> {
     
     return Scaffold(
       backgroundColor: a11y.scaffoldBackground,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openSwitchModal,
-        backgroundColor: a11y.primaryColor,
-        icon: const Icon(Icons.swap_horiz, color: Colors.white),
-        label: const Text('Switch Front',
-            style: TextStyle(
-                color: Colors.white, fontWeight: FontWeight.w700)),
-      ),
+      floatingActionButton: _selectMode
+          ? FloatingActionButton.extended(
+              onPressed:
+                  _selectedEntryIds.isEmpty ? null : _bulkDeleteSelected,
+              backgroundColor: const Color(0xFFFF6B6B),
+              icon: const Icon(Icons.delete_outline, color: Colors.white),
+              label: Text('Delete ${_selectedEntryIds.length}',
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w700)),
+            )
+          : FloatingActionButton.extended(
+              onPressed: _openSwitchModal,
+              backgroundColor: a11y.primaryColor,
+              icon: const Icon(Icons.swap_horiz, color: Colors.white),
+              label: const Text('Switch Front',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w700)),
+            ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -178,7 +234,25 @@ class _FrontingPageState extends State<FrontingPage> {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('Recent History', a11y),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _sectionTitle(
+                  _selectMode
+                      ? '${_selectedEntryIds.length} selected'
+                      : 'Recent History',
+                  a11y),
+              if (_selectMode)
+                TextButton(
+                  onPressed: () => setState(() {
+                    _selectMode = false;
+                    _selectedEntryIds.clear();
+                  }),
+                  child: Text('Cancel',
+                      style: TextStyle(color: a11y.secondaryText)),
+                ),
+            ],
+          ),
           const SizedBox(height: 8),
           StreamBuilder<List<FrontEntry>>(
             stream: _historyStream,
@@ -210,9 +284,31 @@ class _FrontingPageState extends State<FrontingPage> {
                       final hasMoodEnergy =
                           entry.mood != null || entry.energy != null;
 
-                      return Dismissible(
+                      final isSelected =
+                          _selectedEntryIds.contains(entry.entryId);
+
+                      return GestureDetector(
+                        onLongPress: () => setState(() {
+                          _selectMode = true;
+                          _selectedEntryIds.add(entry.entryId);
+                        }),
+                        onTap: _selectMode
+                            ? () => setState(() {
+                                  if (isSelected) {
+                                    _selectedEntryIds.remove(entry.entryId);
+                                    if (_selectedEntryIds.isEmpty) {
+                                      _selectMode = false;
+                                    }
+                                  } else {
+                                    _selectedEntryIds.add(entry.entryId);
+                                  }
+                                })
+                            : null,
+                        child: Dismissible(
                         key: ValueKey(entry.entryId),
-                        direction: DismissDirection.endToStart,
+                        direction: _selectMode
+                            ? DismissDirection.none
+                            : DismissDirection.endToStart,
                         background: Container(
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.only(right: 20),
@@ -259,12 +355,24 @@ class _FrontingPageState extends State<FrontingPage> {
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: a11y.cardBackground,
+                          color: isSelected
+                              ? colour.withValues(alpha: 0.15)
+                              : a11y.cardBackground,
                           borderRadius: BorderRadius.circular(16),
+                          border: isSelected
+                              ? Border.all(color: colour, width: 1.5)
+                              : null,
                         ),
                         child: Row(
                           children: [
-                            CircleAvatar(
+                            isSelected
+                                ? CircleAvatar(
+                                    radius: 18,
+                                    backgroundColor: colour,
+                                    child: const Icon(Icons.check,
+                                        color: Colors.white, size: 16),
+                                  )
+                                : CircleAvatar(
                               radius: 18,
                               backgroundColor:
                                   colour.withValues(alpha: 0.5),
@@ -288,20 +396,26 @@ class _FrontingPageState extends State<FrontingPage> {
                                           color: a11y.primaryText,
                                           fontWeight: FontWeight.w600)),
                                   GestureDetector(
-                                    onTap: () => _editEntryTime(entry, true),
+                                    onTap: _selectMode
+                                        ? null
+                                        : () => _editEntryTime(entry, true),
                                     child: RichText(
                                       text: TextSpan(
                                         style: TextStyle(color: a11y.secondaryText, fontSize: 12),
                                         children: [
                                           WidgetSpan(child: GestureDetector(
-                                            onTap: () => _editEntryTime(entry, true),
+                                            onTap: _selectMode
+                                                ? null
+                                                : () => _editEntryTime(entry, true),
                                             child: Text(_formatTime(entry.startTime),
                                                 style: TextStyle(color: a11y.primaryColor,
                                                     fontSize: 12, decoration: TextDecoration.underline)),
                                           )),
                                           const TextSpan(text: ' → '),
                                           WidgetSpan(child: GestureDetector(
-                                            onTap: () => _editEntryTime(entry, false),
+                                            onTap: _selectMode
+                                                ? null
+                                                : () => _editEntryTime(entry, false),
                                             child: Text(
                                                 entry.endTime != null ? _formatTime(entry.endTime!) : 'now',
                                                 style: TextStyle(
@@ -340,6 +454,7 @@ class _FrontingPageState extends State<FrontingPage> {
                               ),
                             ),
                           ],
+                        ),
                         ),
                         ),
                       );

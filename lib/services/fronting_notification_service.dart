@@ -13,6 +13,7 @@ class FrontingNotificationService extends ChangeNotifier {
 
   static const _keyEnabled = 'fronting_notif_enabled';
   static const int _notificationId = 1001;
+  static const Duration _resendInterval = Duration(minutes: 15);
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -21,6 +22,8 @@ class FrontingNotificationService extends ChangeNotifier {
   bool get enabled => _enabled;
 
   StreamSubscription<List<FrontEntry>>? _sub;
+  Timer? _resendTimer;
+  String _lastBody = 'Nobody is currently fronting';
 
   Future<void> init() async {
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -73,20 +76,34 @@ class FrontingNotificationService extends ChangeNotifier {
           ..orderBy([(f) => OrderingTerm.desc(f.startTime)]))
         .watch()
         .listen(_onFrontersChanged);
+
+    _startResendTimer();
+  }
+
+  void _startResendTimer() {
+    _resendTimer?.cancel();
+    _resendTimer = Timer.periodic(_resendInterval, (_) {
+      if (!_enabled) return;
+      // Re-post the last known body. onlyAlertOnce keeps this silent
+      // (no re-buzz/re-alert), it just refreshes visibility if swiped.
+      _show(_lastBody);
+    });
   }
 
   Future<void> _fetchAndShow() async {
-  final entries = await (db.select(db.frontEntries)
-        ..where((f) =>
-            Expression.and([f.systemId.equals(1), f.endTime.isNull()]))
-        ..orderBy([(f) => OrderingTerm.desc(f.startTime)]))
-      .get();
-  await _onFrontersChanged(entries);
-}
+    final entries = await (db.select(db.frontEntries)
+          ..where((f) =>
+              Expression.and([f.systemId.equals(1), f.endTime.isNull()]))
+          ..orderBy([(f) => OrderingTerm.desc(f.startTime)]))
+        .get();
+    await _onFrontersChanged(entries);
+  }
 
   void _stopListening() {
     _sub?.cancel();
     _sub = null;
+    _resendTimer?.cancel();
+    _resendTimer = null;
   }
 
   Future<void> _onFrontersChanged(List<FrontEntry> entries) async {
@@ -111,6 +128,7 @@ class FrontingNotificationService extends ChangeNotifier {
   }
 
   Future<void> _show(String body) async {
+    _lastBody = body;
     const androidDetails = AndroidNotificationDetails(
       'fronting_status_v2',
       'Current Fronter',
@@ -135,6 +153,7 @@ class FrontingNotificationService extends ChangeNotifier {
   @override
   void dispose() {
     _sub?.cancel();
+    _resendTimer?.cancel();
     super.dispose();
   }
 }
