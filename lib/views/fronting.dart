@@ -460,27 +460,36 @@ class _FrontSwitchModalState extends State<FrontSwitchModal> {
     }
   }
 
-  Future<void> _switchFront() async {
-    if (_selectedAlterIds.isEmpty) return;
-    final now = DateTime.now().toUtc();
-    await (db.update(db.frontEntries)
-          ..where((f) => Expression.and(
-              [f.endTime.isNull(), f.systemId.equals(1)])))
-        .write(FrontEntriesCompanion(endTime: Value(now)));
-    for (final alterId in _selectedAlterIds) {
-      await db.into(db.frontEntries).insert(FrontEntriesCompanion(
-            systemId: const Value(1),
-            alterId: Value(alterId),
-            startTime: Value(now),
-            isMainFronter: Value(alterId == _mainFronterId ||
-                _selectedAlterIds.length == 1),
-            status: Value(_status),
-            notes: Value(_notesController.text.trim().isEmpty
-                ? null
-                : _notesController.text.trim()),
-            mood: Value(_trackMood ? _mood : null),
-            energy: Value(_trackMood ? _energy : null),
-          ));
+bool _isSwitching = false;
+
+Future<void> _switchFront() async {
+    if (_selectedAlterIds.isEmpty || _isSwitching) return;
+    _isSwitching = true;
+    try {
+      final now = DateTime.now().toUtc();
+      await db.transaction(() async {
+        await (db.update(db.frontEntries)
+              ..where((f) => Expression.and(
+                  [f.endTime.isNull(), f.systemId.equals(1)])))
+            .write(FrontEntriesCompanion(endTime: Value(now)));
+        for (final alterId in _selectedAlterIds) {
+          await db.into(db.frontEntries).insert(FrontEntriesCompanion(
+                systemId: const Value(1),
+                alterId: Value(alterId),
+                startTime: Value(now),
+                isMainFronter: Value(alterId == _mainFronterId ||
+                    _selectedAlterIds.length == 1),
+                status: Value(_status),
+                notes: Value(_notesController.text.trim().isEmpty
+                    ? null
+                    : _notesController.text.trim()),
+                mood: Value(_trackMood ? _mood : null),
+                energy: Value(_trackMood ? _energy : null),
+              ));
+        }
+      });
+    } finally {
+      _isSwitching = false;
     }
     if (mounted) Navigator.pop(context);
   }
