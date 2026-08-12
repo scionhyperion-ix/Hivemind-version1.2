@@ -7,12 +7,13 @@ import '../services/accessibility_service.dart';
 import '../services/fronting_notification_service.dart';
 import '../widgets/accent_colour_picker.dart';
 import '../widgets/custom_field_modal.dart';
-import '../widgets/backup_restore_tile.dart';
+import 'backup_restore_page.dart';
 import 'pin_setup_screen.dart';
 import 'navigation_settings.dart';
 import 'accessibility_settings.dart';
 import 'system_profile.dart';
 import 'local_images_settings.dart';
+import 'text_templates_page.dart';
 import '../services/image_service.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -562,6 +563,40 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
 
           const SizedBox(height: 32),
+          // ── Templates ─────────────────────────────────────────────────────
+          _sectionHeader('Templates', a11y,
+              subtitle: 'Reusable text snippets for descriptions & fields'),
+          const SizedBox(height: 8),
+          Container(
+            decoration: BoxDecoration(
+              color: a11y.cardBackground,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: ListTile(
+              leading: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: a11y.primaryColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(Icons.auto_awesome_outlined,
+                    color: a11y.primaryColor, size: 18),
+              ),
+              title: Text('Manage Templates',
+                  style: TextStyle(
+                      color: a11y.primaryText, fontWeight: FontWeight.w500)),
+              subtitle: Text('Add, edit, or delete saved templates',
+                  style: TextStyle(color: a11y.secondaryText, fontSize: 12)),
+              trailing: Icon(Icons.chevron_right, color: a11y.secondaryText),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const TextTemplatesPage()),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 32),
           // ── Backup & Restore ───────────────────────────────────────────────
           _sectionHeader('Backup & Restore', a11y,
               subtitle: 'Transfer your data between devices'),
@@ -571,7 +606,21 @@ class _SettingsPageState extends State<SettingsPage> {
               color: a11y.cardBackground,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const BackupRestoreTile(),
+            child: ListTile(
+              leading: _iconBox(Icons.backup_outlined, a11y),
+              title: Text('Backup & Restore',
+                  style: TextStyle(
+                      color: a11y.primaryText, fontWeight: FontWeight.w500)),
+              subtitle: Text(
+                'Export, import, sync & wipe your data',
+                style: TextStyle(color: a11y.secondaryText, fontSize: 12),
+              ),
+              trailing: Icon(Icons.chevron_right, color: a11y.secondaryText),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const BackupRestorePage()),
+              ),
+            ),
           ),
 
           const SizedBox(height: 32),

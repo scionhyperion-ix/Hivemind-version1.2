@@ -10,6 +10,7 @@ import 'fronting.dart';
 import 'alter_templates.dart';
 import '../widgets/colour_picker.dart';
 import '../widgets/markdown_renderer.dart';
+import '../widgets/text_template_picker.dart';
 import 'package:provider/provider.dart';
 import '../services/accessibility_service.dart';
 import 'package:flutter/gestures.dart';
@@ -2371,6 +2372,11 @@ class AlterModalState extends State<AlterModal> {
                   style:
                       TextStyle(color: a11y.secondaryText, fontSize: 13)),
               const Spacer(),
+              UseTemplateButton(
+                controller: controller,
+                onInserted: () => setState(() {}),
+              ),
+              const SizedBox(width: 6),
               GestureDetector(
                 onTap: () => setState(
                     () => _previewDescription = !_previewDescription),

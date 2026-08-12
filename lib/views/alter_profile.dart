@@ -12,6 +12,7 @@ import '../services/accessibility_service.dart';
 import '../services/image_service.dart';
 import '../services/url_resolver_service.dart';
 import '../widgets/markdown_renderer.dart';
+import '../widgets/text_template_picker.dart';
 import 'members.dart';
 import 'relationships.dart';
 
@@ -280,34 +281,44 @@ class _AlterProfilePageState extends State<AlterProfilePage>
             ),
           ],
         ),
-        content: TextField(
-          controller: controller,
-          style: TextStyle(color: primaryTx),
-          maxLines: numeric || isLink ? 1 : 5,
-          keyboardType: numeric
-              ? TextInputType.number
-              : isLink
-                  ? TextInputType.url
-                  : TextInputType.multiline,
-          inputFormatters: numeric
-              ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))]
-              : null,
-          decoration: InputDecoration(
-            hintText: isLink
-                ? 'https://...'
-                : 'Supports **bold**, *italic*, [links](url)',
-            hintStyle: TextStyle(color: secondaryTx),
-            filled: true,
-            fillColor: inputFill,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if (!numeric && !isLink) ...[
+              UseTemplateButton(controller: controller, colour: colour),
+              const SizedBox(height: 8),
+            ],
+            TextField(
+              controller: controller,
+              style: TextStyle(color: primaryTx),
+              maxLines: numeric || isLink ? 1 : 5,
+              keyboardType: numeric
+                  ? TextInputType.number
+                  : isLink
+                      ? TextInputType.url
+                      : TextInputType.multiline,
+              inputFormatters: numeric
+                  ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))]
+                  : null,
+              decoration: InputDecoration(
+                hintText: isLink
+                    ? 'https://...'
+                    : 'Supports **bold**, *italic*, [links](url)',
+                hintStyle: TextStyle(color: secondaryTx),
+                filled: true,
+                fillColor: inputFill,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: colour),
+                ),
+              ),
             ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: colour),
-            ),
-          ),
+          ],
         ),
         actions: [
           TextButton(

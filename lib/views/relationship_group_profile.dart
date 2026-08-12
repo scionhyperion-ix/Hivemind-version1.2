@@ -9,6 +9,7 @@ import '../services/image_service.dart';
 import '../services/url_resolver_service.dart';
 import '../widgets/colour_picker.dart';
 import '../widgets/markdown_renderer.dart';
+import '../widgets/text_template_picker.dart';
 import 'package:provider/provider.dart';
 import 'relationships.dart';
 
@@ -1391,6 +1392,12 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
                     style: TextStyle(
                         color: a11y.secondaryText, fontSize: 13)),
                 const Spacer(),
+                UseTemplateButton(
+                  controller: _descriptionController,
+                  onInserted: () => setState(() {}),
+                  colour: effectiveColour,
+                ),
+                const SizedBox(width: 6),
                 GestureDetector(
                   onTap: () => setState(
                       () => _previewDescription = !_previewDescription),

@@ -11,6 +11,7 @@ import '../main.dart';
 import '../services/accessibility_service.dart';
 import '../services/image_service.dart';
 import '../widgets/colour_picker.dart'; // ← adjust path to match your project
+import '../widgets/text_template_picker.dart';
 import 'alter_profile.dart';
 
 enum _SubView { list, tree }
@@ -1803,6 +1804,15 @@ class _SubsystemModalState extends State<_SubsystemModal> {
               ),
             ),
             const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: UseTemplateButton(
+                controller: _descController,
+                onInserted: () => setState(() {}),
+                colour: effectiveColour,
+              ),
+            ),
+            const SizedBox(height: 4),
             TextField(
               controller: _descController,
               maxLines: 3,

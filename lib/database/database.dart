@@ -151,16 +151,13 @@ class RelationshipGroups extends Table {
 
 class RelationshipMembers extends Table {
   IntColumn get memberId => integer().autoIncrement()();
-  // FK → relationship_groups.relationshipGroupId
   IntColumn get groupId => integer()();
-  // FK → alters.alterId
   IntColumn get alterId => integer()();
   TextColumn get role => text().nullable()();
 }
 
 class RelationshipNotes extends Table {
   IntColumn get noteId => integer().autoIncrement()();
-  // FK → relationship_groups.relationshipGroupId
   IntColumn get groupId => integer()();
   TextColumn get content => text()();
   DateTimeColumn get createdAt => dateTime()();
@@ -199,6 +196,13 @@ class AlterTemplates extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+class TextTemplates extends Table {
+  IntColumn get templateId => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get content => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 @DriftDatabase(tables: [
   SystemTable,
   Subsystems,
@@ -216,12 +220,13 @@ class AlterTemplates extends Table {
   ChatRooms,
   ChatMessages,
   AlterTemplates,
+  TextTemplates,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration {
@@ -309,6 +314,9 @@ class AppDatabase extends _$AppDatabase {
         }
         if (from < 19) {
           await tryAlter('ALTER TABLE relationship_groups ADD COLUMN colour TEXT;');
+        }
+        if (from < 20) {
+          try { await m.createTable(textTemplates); } catch (_) {}
         }
       },
     );

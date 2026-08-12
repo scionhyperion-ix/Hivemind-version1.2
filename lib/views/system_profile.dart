@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../services/accessibility_service.dart';
 import '../services/image_service.dart';
 import '../widgets/colour_picker.dart';
+import '../widgets/text_template_picker.dart';
 import '../services/url_resolver_service.dart';
 
 class SystemProfilePage extends StatefulWidget {
@@ -451,7 +452,7 @@ class _SystemProfilePageState extends State<SystemProfilePage>
                   const SizedBox(height: 12),
 
                   if (_editing)
-                    _EditField(controller: _descCtrl, label: 'Description (Markdown supported)', accent: currentAccent, maxLines: 8)
+                    _EditField(controller: _descCtrl, label: 'Description (Markdown supported)', accent: currentAccent, maxLines: 8, showTemplateButton: true)
                   else if (_description.isNotEmpty)
                   MdRenderer(
                     data: _description,
@@ -477,6 +478,7 @@ class _EditField extends StatelessWidget {
   final Color accent;
   final int maxLines;
   final String? prefixText;
+  final bool showTemplateButton;
 
   const _EditField({
     required this.controller,
@@ -484,12 +486,13 @@ class _EditField extends StatelessWidget {
     required this.accent,
     this.maxLines = 1,
     this.prefixText,
+    this.showTemplateButton = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final a11y = context.watch<AccessibilityService>();
-    return TextField(
+    final field = TextField(
       controller: controller,
       maxLines: maxLines,
       style: TextStyle(color: a11y.primaryText),
@@ -503,6 +506,17 @@ class _EditField extends StatelessWidget {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: accent)),
       ),
+    );
+
+    if (!showTemplateButton) return field;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        UseTemplateButton(controller: controller, colour: accent),
+        const SizedBox(height: 4),
+        field,
+      ],
     );
   }
 }
