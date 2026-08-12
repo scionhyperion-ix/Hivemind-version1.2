@@ -675,7 +675,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         fontWeight: FontWeight.w800,
                         fontSize: 18)),
                 const SizedBox(height: 4),
-                Text('Version 1.15',
+                Text('Version 1.2 - Beta',
                     style: TextStyle(color: a11y.secondaryText)),
                 const SizedBox(height: 4),
                 Text(
