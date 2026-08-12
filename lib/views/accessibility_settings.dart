@@ -72,7 +72,7 @@ class AccessibilitySettingsPage extends StatelessWidget {
                                   label,
                                   style: TextStyle(
                                     color: isSelected
-                                        ? Colors.white
+                                        ? a11y.onPrimaryColor
                                         : a11y.secondaryText,
                                     fontWeight: isSelected
                                         ? FontWeight.w700

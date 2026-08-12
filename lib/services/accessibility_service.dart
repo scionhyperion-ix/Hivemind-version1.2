@@ -65,11 +65,28 @@ class AccessibilityService extends ChangeNotifier {
 
 
   Color get primaryColor {
-    // High contrast: push accent much further from the background
     if (_highContrast && _darkMode)  { return _lighten(_accentColour, 0.30); }
     if (_highContrast && !_darkMode) { return _darken(_accentColour, 0.30); }
     if (!_darkMode) { return _darken(_accentColour, 0.15); }
     return _accentColour;
+  }
+
+  Color get onPrimaryColor => onColor(primaryColor);
+
+  Color onColor(Color bg) {
+    const white = Color(0xFFFFFFFF);
+    const black = Color(0xFF000000);
+    final whiteContrast = _contrastRatio(bg, white);
+    final blackContrast = _contrastRatio(bg, black);
+    return whiteContrast >= blackContrast ? white : black;
+  }
+
+  double _contrastRatio(Color a, Color b) {
+    final la = a.computeLuminance();
+    final lb = b.computeLuminance();
+    final lighter = la > lb ? la : lb;
+    final darker = la > lb ? lb : la;
+    return (lighter + 0.05) / (darker + 0.05);
   }
 
   Color get accentText {
