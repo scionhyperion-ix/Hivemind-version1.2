@@ -10,7 +10,10 @@ import '../widgets/custom_field_modal.dart';
 import '../widgets/backup_restore_tile.dart';
 import 'pin_setup_screen.dart';
 import 'navigation_settings.dart';
+import 'accessibility_settings.dart';
 import 'system_profile.dart';
+import 'local_images_settings.dart';
+import '../services/image_service.dart';
 
 class SettingsPage extends StatefulWidget {
   final VoidCallback? onLockStateChanged;
@@ -209,149 +212,26 @@ class _SettingsPageState extends State<SettingsPage> {
           // ── Accessibility ──────────────────────────────────────────────────
           _sectionHeader('Accessibility', a11y),
           const SizedBox(height: 8),
-          Material(
-            color: a11y.cardBackground,
-            borderRadius: BorderRadius.circular(16),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: a11y.primaryColor.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(Icons.format_size_outlined,
-                                color: a11y.primaryColor, size: 18),
-                          ),
-                          const SizedBox(width: 12),
-                          Text('Font Size',
-                              style: TextStyle(
-                                  color: a11y.primaryText,
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 15)),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: FontSize.values.map((size) {
-                          final isSelected = a11y.fontSize == size;
-                          final label = size.name[0].toUpperCase() +
-                              size.name.substring(1);
-                          return Expanded(
-                            child: GestureDetector(
-                              onTap: () => a11y.setFontSize(size),
-                              child: Container(
-                                margin: EdgeInsets.only(
-                                    right: size != FontSize.large ? 8 : 0),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? a11y.primaryColor
-                                      : a11y.cardBackground2,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  label,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? Colors.white
-                                        : a11y.secondaryText,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
-                                    fontSize: size == FontSize.small
-                                        ? 12
-                                        : size == FontSize.large
-                                            ? 16
-                                            : 14,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ],
-                  ),
-                ),
-                Divider(color: a11y.dividerColor, height: 1, indent: 16),
-                ListTile(
-                  leading: _iconBox(Icons.font_download_outlined, a11y),
-                  title: Text('OpenDyslexic Font',
-                      style: TextStyle(
-                          color: a11y.primaryText, fontWeight: FontWeight.w500)),
-                  subtitle: Text('Easier to read for dyslexic users',
-                      style:
-                          TextStyle(color: a11y.secondaryText, fontSize: 12)),
-                  trailing: Switch(
-                    value: a11y.openDyslexic,
-                    onChanged: a11y.setOpenDyslexic,
-                    activeThumbColor: a11y.primaryColor,
-                  ),
-                ),
-                Divider(color: a11y.dividerColor, height: 1, indent: 16),
-                ListTile(
-                  leading: _iconBox(Icons.contrast_outlined, a11y),
-                  title: Text('High Contrast',
-                      style: TextStyle(
-                          color: a11y.primaryText, fontWeight: FontWeight.w500)),
-                  subtitle: Text('Increases colour contrast for readability',
-                      style:
-                          TextStyle(color: a11y.secondaryText, fontSize: 12)),
-                  trailing: Switch(
-                    value: a11y.highContrast,
-                    onChanged: a11y.setHighContrast,
-                    activeThumbColor: a11y.primaryColor,
-                  ),
-                ),
-                Divider(color: a11y.dividerColor, height: 1, indent: 16),
-                ListTile(
-                  leading: _iconBox(Icons.animation_outlined, a11y),
-                  title: Text('Reduce Motion',
-                      style: TextStyle(
-                          color: a11y.primaryText, fontWeight: FontWeight.w500)),
-                  subtitle: Text('Minimises animations and transitions',
-                      style:
-                          TextStyle(color: a11y.secondaryText, fontSize: 12)),
-                  trailing: Switch(
-                    value: a11y.reducedMotion,
-                    onChanged: a11y.setReducedMotion,
-                    activeThumbColor: a11y.primaryColor,
-                  ),
-                ),
-                Divider(color: a11y.dividerColor, height: 1, indent: 16),
-                ListTile(
-                  leading: _iconBox(
-                    a11y.darkMode
-                        ? Icons.dark_mode_outlined
-                        : Icons.light_mode_outlined,
-                    a11y,
-                  ),
-                  title: Text('Dark Mode',
-                      style: TextStyle(
-                          color: a11y.primaryText, fontWeight: FontWeight.w500)),
-                  subtitle: Text(
-                    a11y.darkMode ? 'Using dark theme' : 'Using light theme',
-                    style: TextStyle(color: a11y.secondaryText, fontSize: 12),
-                  ),
-                  trailing: Switch(
-                    value: a11y.darkMode,
-                    onChanged: a11y.setDarkMode,
-                    activeThumbColor: a11y.primaryColor,
-                  ),
-                ),
-              ],
+          Container(
+            decoration: BoxDecoration(
+              color: a11y.cardBackground,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: ListTile(
+              leading: _iconBox(Icons.accessibility_new_outlined, a11y),
+              title: Text('Accessibility',
+                  style: TextStyle(
+                      color: a11y.primaryText, fontWeight: FontWeight.w500)),
+              subtitle: Text(
+                'Font size, dyslexic font, contrast, motion & theme',
+                style: TextStyle(color: a11y.secondaryText, fontSize: 12),
+              ),
+              trailing: Icon(Icons.chevron_right, color: a11y.secondaryText),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const AccessibilitySettingsPage()),
+              ),
             ),
           ),
 
@@ -499,6 +379,45 @@ class _SettingsPageState extends State<SettingsPage> {
                 'Members assigned to a subsystem won\'t appear in the main members list - Temporarily disabled to check further',
                 style: TextStyle(color: a11y.secondaryText, fontSize: 12),
               ),
+            ),
+          ),
+
+          const SizedBox(height: 32),
+
+          // ── Storage ───────────────────────────────────────────────────────
+          _sectionHeader('Storage', a11y),
+          const SizedBox(height: 8),
+          Container(
+            decoration: BoxDecoration(
+              color: a11y.cardBackground,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: FutureBuilder<int>(
+              future: ImageService.instance.markdownImageCount(),
+              builder: (context, snapshot) {
+                final count = snapshot.data;
+                final max = ImageService.maxMarkdownImageCount;
+                return ListTile(
+                  leading: _iconBox(Icons.image_outlined, a11y),
+                  title: Text('Local Images',
+                      style: TextStyle(
+                          color: a11y.primaryText,
+                          fontWeight: FontWeight.w500)),
+                  subtitle: Text(
+                    count == null
+                        ? 'Images used in journal entries & descriptions'
+                        : '$count / $max slots used on this device',
+                    style: TextStyle(color: a11y.secondaryText, fontSize: 12),
+                  ),
+                  trailing: Icon(Icons.chevron_right,
+                      color: a11y.secondaryText),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const LocalImagesSettingsPage()),
+                  ),
+                );
+              },
             ),
           ),
 

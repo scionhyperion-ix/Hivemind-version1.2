@@ -12,7 +12,7 @@ import 'views/inner_chat.dart';
 import 'services/encryption.dart';
 import 'services/pin_service.dart';
 import 'services/accessibility_service.dart';
-import 'services/page_names_service.dart';          // ← NEW
+import 'services/page_names_service.dart';          
 import 'services/fronting_notification_service.dart';
 import 'views/stats_page.dart';
 import 'database/database.dart';
@@ -27,10 +27,10 @@ void main() async {
   await EncryptionService.instance.init();
   await EncryptionService.instance.migrateLegacyJournalEntries(db);
   await AccessibilityService.instance.init();
-  await PageNamesService.instance.init();            // ← NEW
+  await PageNamesService.instance.init();            
   await FrontingNotificationService.instance.init();
   runApp(
-    MultiProvider(                                   // ← was ChangeNotifierProvider.value
+    MultiProvider(                                   
       providers: [
         ChangeNotifierProvider.value(value: AccessibilityService.instance),
         ChangeNotifierProvider.value(value: PageNamesService.instance), // ← NEW
@@ -216,7 +216,6 @@ class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
   final _membersKey = GlobalKey<MembersPageState>();
 
-  // Icons are still fixed; only labels come from PageNamesService now.
   static const List<IconData> _navIcons = [
     Icons.dashboard_outlined,
     Icons.people_outlined,
@@ -240,8 +239,6 @@ class _MainShellState extends State<MainShell> {
         canPop: !a11y.backOpensMenu,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
-          // Setting is on and this sheet is currently open: treat back
-          // as "exit app" rather than the default "close this sheet".
           SystemNavigator.pop();
         },
         child: SafeArea(
@@ -300,8 +297,6 @@ class _MainShellState extends State<MainShell> {
       canPop: !a11y.backOpensMenu,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        // Setting is on and nothing else has consumed this back press:
-        // open the More sheet instead of exiting the app.
         _openMoreSheet(a11y, pageNames);
       },
       child: Scaffold(

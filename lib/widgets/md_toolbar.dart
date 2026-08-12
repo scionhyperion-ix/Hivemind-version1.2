@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 import '../services/accessibility_service.dart';
+import '../services/image_service.dart';
+import 'local_image_picker_sheet.dart';
+
+enum _ImageSource { newPhoto, existing }
+
 class MdToolbar extends StatelessWidget {
   final TextEditingController controller;
   final AccessibilityService a11y;
+
+  final bool enableImages;
 
   const MdToolbar({
     super.key,
     required this.controller,
     required this.a11y,
+    this.enableImages = true,
   });
-
 
   void _wrap(String before, String after, {String placeholder = 'text'}) {
     final sel = controller.selection;
@@ -82,6 +89,67 @@ class MdToolbar extends StatelessWidget {
     );
   }
 
+  Future<void> _insertImage(BuildContext context) async {
+    final source = await showModalBottomSheet<_ImageSource>(
+      context: context,
+      backgroundColor: a11y.cardBackground2,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(Icons.add_a_photo_outlined,
+                  color: a11y.primaryColor),
+              title: Text('New photo',
+                  style: TextStyle(color: a11y.primaryText)),
+              subtitle: Text('Saved on your device',
+                  style: TextStyle(
+                      color: a11y.secondaryText, fontSize: 12)),
+              onTap: () =>
+                  Navigator.pop(sheetContext, _ImageSource.newPhoto),
+            ),
+            ListTile(
+              leading: Icon(Icons.photo_library_outlined,
+                  color: a11y.primaryColor),
+              title: Text('Choose from local images',
+                  style: TextStyle(color: a11y.primaryText)),
+              subtitle: Text('Reuse an image already saved — no new slot used',
+                  style: TextStyle(
+                      color: a11y.secondaryText, fontSize: 12)),
+              onTap: () =>
+                  Navigator.pop(sheetContext, _ImageSource.existing),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (source == null) return;
+
+    if (source == _ImageSource.existing) {
+      if (!context.mounted) return;
+      final path = await showLocalImagePickerSheet(context, a11y);
+      if (path != null) _insertAtCursor('\n![]($path)\n');
+      return;
+    }
+
+    final result = await ImageService.instance.pickAndSaveMarkdownImage();
+    if (result.isCancelled) return;
+
+    if (result.error != null) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result.error!)),
+        );
+      }
+      return;
+    }
+
+    _insertAtCursor('\n![](${result.path})\n');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -130,6 +198,11 @@ class MdToolbar extends StatelessWidget {
           _Btn(icon: Icons.link, tooltip: 'Link',
               colour: colour, a11y: a11y,
               onTap: _insertLink),
+          if (enableImages)
+            _Btn(icon: Icons.image_outlined,
+                tooltip: 'Insert image (saved on your device)',
+                colour: colour, a11y: a11y,
+                onTap: () => _insertImage(context)),
           _Btn(icon: Icons.code, tooltip: 'Inline code',
               colour: colour, a11y: a11y,
               onTap: () => _wrap('`', '`', placeholder: 'code')),

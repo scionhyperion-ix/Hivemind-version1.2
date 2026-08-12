@@ -9,6 +9,7 @@ import '../services/accessibility_service.dart';
 import '../services/encryption.dart';
 import 'package:provider/provider.dart';
 import '../widgets/markdown_renderer.dart';
+import '../widgets/md_toolbar.dart';
 
 class JournalPage extends StatefulWidget {
   const JournalPage({super.key});
@@ -559,7 +560,7 @@ class _JournalEntryPageState extends State<JournalEntryPage> {
   @override
   void initState() {
     super.initState();
-    _isPreview = widget.entry != null; // existing entries open in preview
+    _isPreview = widget.entry != null; 
     _loadAlters();
     _loadTags();
     if (widget.entry != null) {
@@ -997,6 +998,14 @@ class _JournalEntryPageState extends State<JournalEntryPage> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: MdToolbar(
+                      controller: _contentController,
+                      a11y: a11y,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: _contentController,
                     maxLines: null,
