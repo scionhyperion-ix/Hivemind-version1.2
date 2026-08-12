@@ -7,16 +7,8 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Image Crop Screen — full-screen pinch-to-zoom / pan / rotate crop tool,
-// shown after picking an avatar or banner image, before it's saved.
-// ══════════════════════════════════════════════════════════════════════════════
-
 class ImageCropScreen extends StatefulWidget {
   final String imagePath;
-
-  /// Fixed aspect ratio (width / height) for the crop box.
-  /// Pass null to allow a freeform crop rectangle.
   final double? aspectRatio;
 
   const ImageCropScreen({
@@ -153,8 +145,6 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
   }
 }
 
-/// Plain-data bundle so the crop/rotate/encode work can run on a background
-/// isolate via [compute] without blocking the UI thread on large images.
 class _CropJob {
   final Uint8List data;
   final double left;

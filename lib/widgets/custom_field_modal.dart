@@ -5,10 +5,6 @@ import '../database/database.dart';
 import '../main.dart';
 import '../services/accessibility_service.dart';
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Custom Field Modal — create or edit a custom field shared across members.
-// ══════════════════════════════════════════════════════════════════════════════
-
 class CustomFieldModal extends StatefulWidget {
   final CustomField? field;
   const CustomFieldModal({super.key, this.field});

@@ -11,13 +11,6 @@ class ImageService {
   ImageService._();
 
   final _picker = ImagePicker();
-
-  /// Picks an image, optionally lets the user crop it (when [context] is
-  /// given), then copies the result into [folder] under the app's
-  /// documents directory and returns the saved path.
-  ///
-  /// [cropAspectRatio] locks the crop box to a ratio (e.g. 1.0 for a square
-  /// avatar). Pass null for a freeform crop. Ignored if [context] is null.
   Future<String?> pickAndSaveImage(
     String folder, {
     BuildContext? context,

@@ -484,7 +484,7 @@ class BackupService {
       return BackupResult(
         success: true,
         message:
-            'Import complete — $imported items added, $skipped already existed.$journalNote',
+            'Import complete: $imported items added, $skipped already existed.$journalNote',
         hasJournalWarning: journalsImported > 0,
       );
     } catch (e) {

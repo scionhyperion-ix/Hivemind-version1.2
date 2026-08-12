@@ -2,17 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/accessibility_service.dart';
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Accent Colour Picker — theme colour choice.
-// Limited to the 10 fixed presets in kAccentPresets. No custom/arbitrary
-// colour is offered here on purpose: this picker controls the app-wide
-// theme (nav, buttons, highlights everywhere), and an unrestricted colour
-// wheel makes it easy to land on a low-contrast combination that hurts
-// readability. Per-item colours (alter tags, subsystem colours, relationship
-// groups) are a separate feature and still use the free colour picker in
-// widgets/colour_picker.dart — that one is unaffected by this change.
-// ══════════════════════════════════════════════════════════════════════════════
-
 class AccentColourPicker extends StatelessWidget {
   const AccentColourPicker({super.key});
 
@@ -128,8 +117,6 @@ class AccentColourPicker extends StatelessWidget {
     for (final (label, colour) in kAccentPresets) {
       if (colour.toARGB32() == c.toARGB32()) return label;
     }
-    // Shouldn't happen once AccessibilityService sanitizes on load, but
-    // fall back gracefully for any pre-existing custom colour on disk.
     return 'Custom';
   }
 }

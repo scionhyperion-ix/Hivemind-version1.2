@@ -345,10 +345,6 @@ class _TagsPageState extends State<TagsPage> {
                         ),
                       ),
                     );
-
-                    // Swipe-to-delete stays available for the single-tag
-                    // case, but is disabled while in bulk select mode to
-                    // avoid conflicting gestures.
                     if (_selectMode) return tile;
 
                     return Dismissible(
@@ -995,8 +991,6 @@ class _TagModalState extends State<_TagModal> {
     );
   }
 }
-
-// ── Tag Detail Page (unchanged logic, colour picker updated automatically) ─────
 
 class TagDetailPage extends StatefulWidget {
   final Tag tag;

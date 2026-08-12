@@ -2,10 +2,6 @@ import 'package:flutter/material.dart';
 import '../services/accessibility_service.dart';
 import '../services/page_names_service.dart';
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Page Names Dialog — lets the system rename each nav page to its own terms.
-// ══════════════════════════════════════════════════════════════════════════════
-
 class PageNamesDialog extends StatefulWidget {
   const PageNamesDialog({super.key});
 
