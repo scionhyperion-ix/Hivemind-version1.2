@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'image_crop_screen.dart';
 
 class ImageService {
   static ImageService? _instance;
@@ -10,13 +12,38 @@ class ImageService {
 
   final _picker = ImagePicker();
 
-  Future<String?> pickAndSaveImage(String folder) async {
+  /// Picks an image, optionally lets the user crop it (when [context] is
+  /// given), then copies the result into [folder] under the app's
+  /// documents directory and returns the saved path.
+  ///
+  /// [cropAspectRatio] locks the crop box to a ratio (e.g. 1.0 for a square
+  /// avatar). Pass null for a freeform crop. Ignored if [context] is null.
+  Future<String?> pickAndSaveImage(
+    String folder, {
+    BuildContext? context,
+    double? cropAspectRatio,
+  }) async {
     final picked = await _picker.pickMedia(
       imageQuality: 100,
     );
     if (picked == null) return null;
 
-    final sourcePath = picked.path;
+    var sourcePath = picked.path;
+
+    if (context != null && context.mounted) {
+      final croppedPath = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ImageCropScreen(
+            imagePath: sourcePath,
+            aspectRatio: cropAspectRatio,
+          ),
+        ),
+      );
+      if (croppedPath == null) return null;
+      sourcePath = croppedPath;
+    }
+
     final ext = p.extension(sourcePath).toLowerCase();
 
     final appDir = await getApplicationDocumentsDirectory();

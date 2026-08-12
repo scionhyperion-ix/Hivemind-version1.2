@@ -2160,8 +2160,11 @@ class _SubsystemProfilePageState extends State<SubsystemProfilePage> {
   }
 
   Future<void> _pickAvatar() async {
-    final path =
-        await ImageService.instance.pickAndSaveImage('avatars');
+    final path = await ImageService.instance.pickAndSaveImage(
+      'avatars',
+      context: context,
+      cropAspectRatio: 1.0,
+    );
     if (path == null) return;
     await (db.update(db.subsystems)
           ..where((s) => s.subsystemId.equals(_ss.subsystemId)))
@@ -2170,8 +2173,11 @@ class _SubsystemProfilePageState extends State<SubsystemProfilePage> {
   }
 
   Future<void> _pickBanner() async {
-    final path =
-        await ImageService.instance.pickAndSaveImage('banners');
+    final path = await ImageService.instance.pickAndSaveImage(
+      'banners',
+      context: context,
+      cropAspectRatio: 3.0,
+    );
     if (path == null) return;
     await (db.update(db.subsystems)
           ..where((s) => s.subsystemId.equals(_ss.subsystemId)))

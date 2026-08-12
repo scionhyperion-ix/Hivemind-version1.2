@@ -174,6 +174,8 @@ class _SystemProfilePageState extends State<SystemProfilePage>
       onGallery: () async {
         final path = await ImageService.instance.pickAndSaveImage(
           isBanner ? 'banners' : 'avatars',
+          context: context,
+          cropAspectRatio: isBanner ? 3.0 : 1.0,
         );
         if (path != null) {
           setState(() {

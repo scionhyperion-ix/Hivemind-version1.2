@@ -3,10 +3,6 @@ import 'package:provider/provider.dart';
 import '../services/accessibility_service.dart';
 import '../services/backup_service.dart';
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Backup & Restore Tile — export/import/wipe actions for local data.
-// ══════════════════════════════════════════════════════════════════════════════
-
 class BackupRestoreTile extends StatefulWidget {
   const BackupRestoreTile({super.key});
 
@@ -62,6 +58,17 @@ class _BackupRestoreTileState extends State<BackupRestoreTile> {
     if (!mounted) return;
     setState(() => _isWorking = false);
     _showResult(result);
+  }
+
+  Future<void> _sync() async {
+    setState(() => _isWorking = true);
+    await Future.delayed(const Duration(milliseconds: 300));
+    if (!mounted) return;
+    setState(() => _isWorking = false);
+    _showResult(BackupResult(
+      success: false,
+      message: 'Sync isn\'t available yet — coming soon!',
+    ));
   }
 
   Future<void> _wipe() async {
@@ -249,6 +256,33 @@ class _BackupRestoreTileState extends State<BackupRestoreTile> {
                 )
               : Icon(Icons.chevron_right, color: a11y.secondaryText),
           onTap: _isWorking ? null : _import,
+        ),
+        Divider(color: a11y.dividerColor, height: 1, indent: 16),
+        ListTile(
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: const Color(0xFF4FC3F7).withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(Icons.sync_outlined,
+                color: Color(0xFF4FC3F7), size: 18),
+          ),
+          title: Text('Sync',
+              style: TextStyle(
+                  color: a11y.primaryText, fontWeight: FontWeight.w500)),
+          subtitle: Text('Keep your data in sync across devices',
+              style: TextStyle(color: a11y.secondaryText, fontSize: 12)),
+          trailing: _isWorking
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                      color: Color(0xFF4FC3F7), strokeWidth: 2),
+                )
+              : Icon(Icons.chevron_right, color: a11y.secondaryText),
+          onTap: _isWorking ? null : _sync,
         ),
         Divider(color: a11y.dividerColor, height: 1, indent: 16),
         ListTile(

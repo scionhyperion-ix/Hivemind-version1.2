@@ -393,7 +393,11 @@ class _AlterProfilePageState extends State<AlterProfilePage>
   Future<void> _pickAvatar() async {
     await _showImageSourceSheet(
       onGallery: () async {
-        final path = await ImageService.instance.pickAndSaveImage('avatars');
+        final path = await ImageService.instance.pickAndSaveImage(
+          'avatars',
+          context: context,
+          cropAspectRatio: 1.0,
+        );
         if (path == null) return;
         await (db.update(db.alters)
               ..where((a) => a.alterId.equals(_alter.alterId)))
@@ -416,7 +420,11 @@ class _AlterProfilePageState extends State<AlterProfilePage>
   Future<void> _pickBanner() async {
     await _showImageSourceSheet(
       onGallery: () async {
-        final path = await ImageService.instance.pickAndSaveImage('banners');
+        final path = await ImageService.instance.pickAndSaveImage(
+          'banners',
+          context: context,
+          cropAspectRatio: 3.0,
+        );
         if (path == null) return;
         await (db.update(db.alters)
               ..where((a) => a.alterId.equals(_alter.alterId)))

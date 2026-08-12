@@ -73,7 +73,11 @@ class _RelationshipGroupProfilePageState
   Future<void> _pickAvatar() async {
     await _showImageSourceSheet(
       onGallery: () async {
-        final path = await ImageService.instance.pickAndSaveImage('rel_avatars');
+        final path = await ImageService.instance.pickAndSaveImage(
+          'rel_avatars',
+          context: context,
+          cropAspectRatio: 1.0,
+        );
         if (path == null) return;
         await (db.update(db.relationshipGroups)
               ..where((g) => g.relationshipGroupId.equals(_group.relationshipGroupId)))
@@ -96,7 +100,11 @@ class _RelationshipGroupProfilePageState
   Future<void> _pickBanner() async {
     await _showImageSourceSheet(
       onGallery: () async {
-        final path = await ImageService.instance.pickAndSaveImage('rel_banners');
+        final path = await ImageService.instance.pickAndSaveImage(
+          'rel_banners',
+          context: context,
+          cropAspectRatio: 3.0,
+        );
         if (path == null) return;
         await (db.update(db.relationshipGroups)
               ..where((g) => g.relationshipGroupId.equals(_group.relationshipGroupId)))
@@ -1638,8 +1646,6 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
     );
   }
 }
-
-// ── Image Source Sheet ────────────────────────────────────────────────────────
 
 class _ImageSourceSheet extends StatefulWidget {
   final Future<void> Function() onGallery;
