@@ -8,9 +8,11 @@ import '../database/database.dart';
 
 class EncryptionService {
   static EncryptionService? _instance;
-  static EncryptionService get instance =>
-      _instance ??= EncryptionService._();
+  static EncryptionService get instance => _instance ??= EncryptionService._();
   EncryptionService._();
+  EncryptionService.withKey(Uint8List key) : _key = Uint8List.fromList(key) {
+    if (key.length != 32) throw ArgumentError.value(key.length);
+  }
 
   static const _storage = FlutterSecureStorage();
   static const _keyStorageKey = 'journal_encryption_key_v2';
@@ -18,10 +20,19 @@ class EncryptionService {
 
   Uint8List? _key;
 
+  String recoveryKey() {
+    if (_key == null) throw StateError('Encryption not initialized');
+    return base64Encode(_key!);
+  }
+
   Future<void> init() async {
     final existing = await _storage.read(key: _keyStorageKey);
     if (existing != null) {
-      _key = base64Decode(existing);
+      final decoded = base64Decode(existing);
+      if (decoded.length != 32) {
+        throw const FormatException('Invalid journal key');
+      }
+      _key = decoded;
       return;
     }
     final generated = _generateRandomKey();
@@ -36,8 +47,7 @@ class EncryptionService {
 
   Uint8List _generateIV() {
     final random = Random.secure();
-    return Uint8List.fromList(
-        List.generate(12, (_) => random.nextInt(256)));
+    return Uint8List.fromList(List.generate(12, (_) => random.nextInt(256)));
   }
 
   // Encrypt returned
@@ -45,12 +55,7 @@ class EncryptionService {
     if (_key == null) throw Exception('Encryption not initialized');
     final iv = _generateIV();
     final cipher = GCMBlockCipher(AESEngine());
-    final params = AEADParameters(
-      KeyParameter(_key!),
-      128,
-      iv,
-      Uint8List(0),
-    );
+    final params = AEADParameters(KeyParameter(_key!), 128, iv, Uint8List(0));
     cipher.init(true, params);
     final ciphertext = cipher.process(plaintext);
 
@@ -68,61 +73,69 @@ class EncryptionService {
   }
 
   Uint8List _decryptWith(Uint8List key, Uint8List data) {
+    if (data.length < 28) {
+      throw const FormatException('Invalid encrypted journal');
+    }
     final iv = data.sublist(0, 12);
     final ciphertext = data.sublist(12);
 
     final cipher = GCMBlockCipher(AESEngine());
-    final params = AEADParameters(
-      KeyParameter(key),
-      128,
-      iv,
-      Uint8List(0),
-    );
+    final params = AEADParameters(KeyParameter(key), 128, iv, Uint8List(0));
     cipher.init(false, params);
     return cipher.process(ciphertext);
   }
 
   Uint8List _legacyKey() {
     final digest = SHA256Digest();
-    final input =
-        Uint8List.fromList('multiplicity-default-key-2026'.codeUnits);
+    final input = Uint8List.fromList('multiplicity-default-key-2026'.codeUnits);
     final output = Uint8List(32);
     digest.update(input, 0, input.length);
     digest.doFinal(output, 0);
     return output;
   }
 
-  Future<void> migrateLegacyJournalEntries(AppDatabase db) async {
-    final alreadyMigrated =
-        await _storage.read(key: _migrationFlagKey);
-    if (alreadyMigrated == 'true') return;
-    if (_key == null) throw Exception('Encryption not initialized');
-
-    final legacyKey = _legacyKey();
-    final entries = await db.select(db.journalEntries).get();
-
-    for (final entry in entries) {
-      final raw = Uint8List.fromList(entry.content);
-      if (raw.length <= 12) continue;
-
-      try {
-        decrypt(raw);
-        continue;
-      } catch (_) {
-      }
-
-      try {
-        final plaintext = _decryptWith(legacyKey, raw);
-        final reEncrypted = encrypt(plaintext);
-        await (db.update(db.journalEntries)
-              ..where((j) => j.journalId.equals(entry.journalId)))
-            .write(JournalEntriesCompanion(
-          content: Value(reEncrypted),
-        ));
-      } catch (_) {
-      }
+  Uint8List decryptForBackup(Uint8List data) {
+    try {
+      return decrypt(data);
+    } catch (_) {
+      return _decryptWith(_legacyKey(), data);
     }
+  }
 
-    await _storage.write(key: _migrationFlagKey, value: 'true');
+  Future<void> resetAfterWipe() async {
+    final generated = _generateRandomKey();
+    await _storage.write(key: _keyStorageKey, value: base64Encode(generated));
+    _key?.fillRange(0, _key!.length, 0);
+    _key = generated;
+    await _storage.delete(key: _migrationFlagKey);
+  }
+
+  Future<void> migrateLegacyJournalEntries(AppDatabase db) async {
+    if (await _storage.read(key: _migrationFlagKey) == 'true') return;
+    if (_key == null) throw StateError('Encryption not initialized');
+    var complete = true;
+    await db.transaction(() async {
+      for (final entry in await db.select(db.journalEntries).get()) {
+        final raw = Uint8List.fromList(entry.content);
+        try {
+          decrypt(raw);
+          continue;
+        } catch (_) {
+          Uint8List plaintext;
+          try {
+            plaintext = _decryptWith(_legacyKey(), raw);
+          } catch (_) {
+            complete = false;
+            continue;
+          }
+          await (db.update(
+            db.journalEntries,
+          )..where((j) => j.journalId.equals(entry.journalId))).write(
+            JournalEntriesCompanion(content: Value(encrypt(plaintext))),
+          );
+        }
+      }
+    });
+    if (complete) await _storage.write(key: _migrationFlagKey, value: 'true');
   }
 }

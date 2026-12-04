@@ -1,3 +1,4 @@
+import 'scheduled_backups_page.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/accessibility_service.dart';
@@ -16,8 +17,17 @@ class BackupRestorePage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          ListTile(
+            leading: const Icon(Icons.schedule),
+            title: const Text('Scheduled backups'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ScheduledBackupsPage()),
+            ),
+          ),
           Text(
-            'Transfer your data between devices',
+            'Save encrypted backups regularly and keep the password separately. '
+            'Automatic Android app-data backup is disabled.',
             style: TextStyle(color: a11y.secondaryText, fontSize: 13),
           ),
           const SizedBox(height: 12),

@@ -1,90 +1,170 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pointycastle/export.dart';
 
-class PinService {
-  static final PinService instance = PinService._();
-  PinService._();
+String _derivePin(List<String> input) {
+  final derivation = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))
+    ..init(Pbkdf2Parameters(base64Decode(input[1]), 210000, 32));
+  return base64Encode(
+    derivation.process(Uint8List.fromList(utf8.encode(input[0]))),
+  );
+}
 
-  final _storage = const FlutterSecureStorage();
+class PinService extends ChangeNotifier {
+  static final PinService instance = PinService();
+  PinService({FlutterSecureStorage? storage, DateTime Function()? now})
+    : _storage = storage ?? const FlutterSecureStorage(),
+      _now = now ?? DateTime.now;
 
-  static const _keyPinHash = 'app_pin_hash';
-  static const _keySalt = 'app_pin_salt';
-  static const _keyEnabled = 'app_lock_enabled';
-  static const _keyTimeout = 'app_lock_timeout_minutes';
+  final FlutterSecureStorage _storage;
+  final DateTime Function() _now;
+  bool _verifying = false;
+  static const _credential = 'app_pin_credential_v2';
+  static const _attempts = 'app_pin_attempts_v2';
 
-  Future<void> _write(String key, String value) =>
-      _storage.write(key: key, value: value);
-
-  Future<String?> _read(String key) => _storage.read(key: key);
-
-  Future<void> _delete(String key) => _storage.delete(key: key);
-
-  String _randomSalt() {
-    final random = Random.secure();
-    final bytes = Uint8List.fromList(List.generate(16, (_) => random.nextInt(256)));
-    return base64Encode(bytes);
-  }
-
-  String _hash(String pin, String salt) {
-    final digest = SHA256Digest();
-    final input = Uint8List.fromList(utf8.encode(salt + pin));
-    final output = Uint8List(32);
-    digest.update(input, 0, input.length);
-    digest.doFinal(output, 0);
-    return base64Encode(output);
-  }
-
-  bool _constantTimeEquals(String a, String b) {
+  bool _equals(String a, String b) {
     if (a.length != b.length) return false;
-    var result = 0;
+    var difference = 0;
     for (var i = 0; i < a.length; i++) {
-      result |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+      difference |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
     }
-    return result == 0;
+    return difference == 0;
   }
 
-  // ── PIN setup ──────────────────────────────────────────────
+  Future<void> setPin(String pin, {String? currentPin}) async {
+    if (!RegExp(r'^\d{6}$').hasMatch(pin)) {
+      throw const PinException('Use exactly six digits.');
+    }
+    if (await isLockEnabled()) {
+      if (currentPin == null || !await verifyPin(currentPin)) {
+        throw const PinException('Enter the current PIN to change it.');
+      }
+    }
+    await _save(pin);
+    notifyListeners();
+  }
 
-  Future<void> setPin(String pin) async {
-    final salt = _randomSalt();
-    final hash = _hash(pin, salt);
-    await _write(_keySalt, salt);
-    await _write(_keyPinHash, hash);
-    await _write(_keyEnabled, 'true');
+  Future<void> _save(String pin) async {
+    final random = Random.secure();
+    final salt = base64Encode(List.generate(16, (_) => random.nextInt(256)));
+    final hash = await compute(_derivePin, [pin, salt]);
+    await _storage.write(
+      key: _credential,
+      value: jsonEncode({'salt': salt, 'hash': hash}),
+    );
   }
 
   Future<bool> verifyPin(String pin) async {
-    final salt = await _read(_keySalt);
-    final storedHash = await _read(_keyPinHash);
-    if (salt == null || storedHash == null) return false;
-    final candidateHash = _hash(pin, salt);
-    return _constantTimeEquals(candidateHash, storedHash);
+    if (_verifying) {
+      throw const PinException('Please wait for the current check.');
+    }
+    _verifying = true;
+    try {
+      final savedAttempts = await _storage.read(key: _attempts);
+      final attempts = savedAttempts == null
+          ? <String, dynamic>{'count': 0, 'until': 0}
+          : jsonDecode(savedAttempts) as Map<String, dynamic>;
+      final remaining =
+          (attempts['until'] as int) - _now().millisecondsSinceEpoch;
+      if (remaining > 0) {
+        throw PinException(
+          'Too many attempts. Try again in ${(remaining / 1000).ceil()} seconds.',
+        );
+      }
+      final record = await _storage.read(key: _credential);
+      bool valid = false;
+      if (record != null) {
+        final data = jsonDecode(record) as Map<String, dynamic>;
+        final salt = data['salt'] as String;
+        if (base64Decode(salt).length != 16) throw const FormatException();
+        valid = _equals(
+          await compute(_derivePin, [pin, salt]),
+          data['hash'] as String,
+        );
+      } else {
+        final salt = await _storage.read(key: 'app_pin_salt');
+        final hash = await _storage.read(key: 'app_pin_hash');
+        if (salt != null && hash != null) {
+          valid = _equals(
+            base64Encode(
+              SHA256Digest().process(
+                Uint8List.fromList(utf8.encode(salt + pin)),
+              ),
+            ),
+            hash,
+          );
+        }
+      }
+      if (valid) {
+        if (record == null) await _save(pin);
+        await _storage.delete(key: _attempts);
+      } else {
+        final count = (attempts['count'] as int) + 1;
+        final delay = count < 5
+            ? 0
+            : min(900, 30 * pow(2, min(count - 5, 5)).toInt());
+        await _storage.write(
+          key: _attempts,
+          value: jsonEncode({
+            'count': count,
+            'until': _now().millisecondsSinceEpoch + delay * 1000,
+          }),
+        );
+      }
+      return valid;
+    } on PinException {
+      rethrow;
+    } catch (_) {
+      throw const PinException(
+        'Unable to read the app lock. Please try again.',
+      );
+    } finally {
+      _verifying = false;
+    }
   }
 
-  Future<void> clearPin() async {
-    await _delete(_keyPinHash);
-    await _delete(_keySalt);
-    await _write(_keyEnabled, 'false');
+  Future<void> clearPin({required String pin}) async {
+    if (!await verifyPin(pin)) throw const PinException('Incorrect PIN.');
+    await resetAfterWipe();
   }
 
-  // ── Lock enabled state ─────────────────────────────────────
-
-  Future<bool> isLockEnabled() async {
-    final val = await _read(_keyEnabled);
-    return val == 'true';
+  Future<void> resetAfterWipe() async {
+    for (final key in [
+      'app_pin_hash',
+      'app_pin_salt',
+      'app_lock_enabled',
+      'app_lock_timeout_minutes',
+      _attempts,
+      _credential,
+    ]) {
+      await _storage.delete(key: key);
+    }
+    notifyListeners();
   }
 
-  // ── Background timeout ─────────────────────────────────────
+  Future<bool> isLockEnabled() async =>
+      await _storage.read(key: _credential) != null ||
+      await _storage.read(key: 'app_pin_hash') != null ||
+      await _storage.read(key: 'app_lock_enabled') == 'true';
 
   Future<int> getTimeout() async {
-    final val = await _read(_keyTimeout);
-    return int.tryParse(val ?? '') ?? 5;
+    final value = int.tryParse(
+      await _storage.read(key: 'app_lock_timeout_minutes') ?? '',
+    );
+    return (value ?? 5).clamp(0, 15);
   }
 
   Future<void> setTimeout(int minutes) async {
-    await _write(_keyTimeout, minutes.toString());
+    if (minutes < 0 || minutes > 15) throw ArgumentError.value(minutes);
+    await _storage.write(key: 'app_lock_timeout_minutes', value: '$minutes');
   }
+}
+
+class PinException implements Exception {
+  final String message;
+  const PinException(this.message);
+  @override
+  String toString() => message;
 }

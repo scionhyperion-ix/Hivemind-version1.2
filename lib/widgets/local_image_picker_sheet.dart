@@ -23,8 +23,7 @@ class _LocalImagePickerSheet extends StatefulWidget {
   const _LocalImagePickerSheet({required this.a11y});
 
   @override
-  State<_LocalImagePickerSheet> createState() =>
-      _LocalImagePickerSheetState();
+  State<_LocalImagePickerSheet> createState() => _LocalImagePickerSheetState();
 }
 
 class _LocalImagePickerSheetState extends State<_LocalImagePickerSheet> {
@@ -48,11 +47,14 @@ class _LocalImagePickerSheetState extends State<_LocalImagePickerSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Choose a local image',
-                style: TextStyle(
-                    color: a11y.primaryText,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16)),
+            Text(
+              'Choose a local image',
+              style: TextStyle(
+                color: a11y.primaryText,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+              ),
+            ),
             const SizedBox(height: 12),
             if (_images == null)
               const Padding(
@@ -71,8 +73,7 @@ class _LocalImagePickerSheetState extends State<_LocalImagePickerSheet> {
               SizedBox(
                 height: 320,
                 child: GridView.builder(
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 3,
                     crossAxisSpacing: 8,
                     mainAxisSpacing: 8,
@@ -90,8 +91,10 @@ class _LocalImagePickerSheetState extends State<_LocalImagePickerSheet> {
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => Container(
                             color: a11y.cardBackground,
-                            child: Icon(Icons.broken_image_outlined,
-                                color: a11y.secondaryText),
+                            child: Icon(
+                              Icons.broken_image_outlined,
+                              color: a11y.secondaryText,
+                            ),
                           ),
                         ),
                       ),

@@ -11,11 +11,7 @@ class ImageCropScreen extends StatefulWidget {
   final String imagePath;
   final double? aspectRatio;
 
-  const ImageCropScreen({
-    super.key,
-    required this.imagePath,
-    this.aspectRatio,
-  });
+  const ImageCropScreen({super.key, required this.imagePath, this.aspectRatio});
 
   @override
   State<ImageCropScreen> createState() => _ImageCropScreenState();
@@ -46,8 +42,9 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
         height: cropRect?.height ?? 0,
         needCrop: cropRect != null && (action?.needCrop ?? true),
         hasRotate: action?.hasRotateDegrees ?? false,
-        rotateDegrees:
-            (action?.hasRotateDegrees ?? false) ? action!.rotateDegrees : 0,
+        rotateDegrees: (action?.hasRotateDegrees ?? false)
+            ? action!.rotateDegrees
+            : 0,
         flipY: action?.flipY ?? false,
       );
 
@@ -89,7 +86,9 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
-                    color: Colors.white, strokeWidth: 2),
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
               ),
             )
           else

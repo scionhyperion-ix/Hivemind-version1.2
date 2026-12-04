@@ -16,7 +16,7 @@ class UrlResolverService {
       if (ogImage != null && ogImage.isNotEmpty) return ogImage;
       return resolved;
     } catch (_) {
-      return url; 
+      return url;
     }
   }
 
@@ -26,8 +26,7 @@ class UrlResolverService {
       final request = http.Request('GET', Uri.parse(url))
         ..followRedirects = true
         ..maxRedirects = 5
-        ..headers['User-Agent'] =
-            'Mozilla/5.0 (compatible; bot/1.0)';
+        ..headers['User-Agent'] = 'Mozilla/5.0 (compatible; bot/1.0)';
       final response = await client.send(request);
       return response.request?.url.toString() ?? url;
     } finally {
@@ -47,14 +46,16 @@ class UrlResolverService {
 
   Future<String?> _extractOgImage(String url) async {
     try {
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {
-          'User-Agent':
-              'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 '
-              '(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
-        },
-      ).timeout(const Duration(seconds: 10));
+      final response = await http
+          .get(
+            Uri.parse(url),
+            headers: {
+              'User-Agent':
+                  'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 '
+                  '(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
+            },
+          )
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode != 200) return null;
 

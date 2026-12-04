@@ -23,10 +23,7 @@ class _CenterElementBuilder extends MarkdownElementBuilder {
   final MarkdownStyleSheet styleSheet;
   final md.ExtensionSet extensionSet;
 
-  _CenterElementBuilder({
-    required this.styleSheet,
-    required this.extensionSet,
-  });
+  _CenterElementBuilder({required this.styleSheet, required this.extensionSet});
 
   @override
   Widget? visitElementAfter(md.Element element, TextStyle? preferredStyle) {
@@ -68,15 +65,17 @@ class _TableBlockSyntax extends md.BlockSyntax {
     return el;
   }
 
-// ignore: unused_element
+  // ignore: unused_element
   String _parseAlignments(String sepRow) {
     if (sepRow.isEmpty) return '';
-    return _splitRow(sepRow).map((cell) {
-      final c = cell.trim();
-      if (c.startsWith(':') && c.endsWith(':')) return 'center';
-      if (c.endsWith(':')) return 'right';
-      return 'left';
-    }).join(',');
+    return _splitRow(sepRow)
+        .map((cell) {
+          final c = cell.trim();
+          if (c.startsWith(':') && c.endsWith(':')) return 'center';
+          if (c.endsWith(':')) return 'right';
+          return 'left';
+        })
+        .join(',');
   }
 
   List<String> _splitRow(String row) {
@@ -98,14 +97,13 @@ class _TableElementBuilder extends MarkdownElementBuilder {
 
   @override
   Widget? visitElementAfter(md.Element element, TextStyle? preferredStyle) {
-    final alignments = (element.attributes['alignments'] ?? '')
-        .split(',')
-        .map((a) {
-          if (a == 'center') return TextAlign.center;
-          if (a == 'right') return TextAlign.right;
-          return TextAlign.left;
-        })
-        .toList();
+    final alignments = (element.attributes['alignments'] ?? '').split(',').map((
+      a,
+    ) {
+      if (a == 'center') return TextAlign.center;
+      if (a == 'right') return TextAlign.right;
+      return TextAlign.left;
+    }).toList();
 
     final rawRows = (element.attributes['rows'] ?? '').split('||ROW||');
     final rows = rawRows.where((r) => r.trim().isNotEmpty).map((row) {
@@ -119,7 +117,9 @@ class _TableElementBuilder extends MarkdownElementBuilder {
     if (rows.isEmpty) return const SizedBox.shrink();
 
     final colCount = rows.fold<int>(
-        0, (max, r) => r.length > max ? r.length : max);
+      0,
+      (max, r) => r.length > max ? r.length : max,
+    );
 
     TextAlign alignFor(int col) =>
         col < alignments.length ? alignments[col] : TextAlign.left;
@@ -148,11 +148,15 @@ class _TableElementBuilder extends MarkdownElementBuilder {
             children: List.generate(colCount, (col) {
               return Padding(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 7),
+                  horizontal: 10,
+                  vertical: 7,
+                ),
                 child: Text(
                   col < cells.length ? cells[col] : '',
                   style: TextStyle(
-                      color: a11y.primaryText, fontSize: baseFontSize),
+                    color: a11y.primaryText,
+                    fontSize: baseFontSize,
+                  ),
                   textAlign: alignFor(col),
                 ),
               );
@@ -229,22 +233,18 @@ class MdRenderer extends StatelessWidget {
   Widget build(BuildContext context) {
     final a11y = context.watch<AccessibilityService>();
 
-    final textColour       = a11y.primaryText;
-    final mutedColour      = a11y.secondaryText;
-    final accentColour     = accentOverride ?? a11y.accentText;
-    final codeBackground   = a11y.cardBackground2;
-    final hrColour         = a11y.dividerColor;
-    final blockquoteBg     = a11y.cardBackground3;
+    final textColour = a11y.primaryText;
+    final mutedColour = a11y.secondaryText;
+    final accentColour = accentOverride ?? a11y.accentText;
+    final codeBackground = a11y.cardBackground2;
+    final hrColour = a11y.dividerColor;
+    final blockquoteBg = a11y.cardBackground3;
     final blockquoteBorder = accentOverride ?? a11y.primaryColor;
 
     final baseFontSize = small ? 13.0 : 15.0;
 
     final styleSheet = MarkdownStyleSheet(
-      p: TextStyle(
-        color: textColour,
-        fontSize: baseFontSize,
-        height: 1.6,
-      ),
+      p: TextStyle(color: textColour, fontSize: baseFontSize, height: 1.6),
       strong: TextStyle(
         color: textColour,
         fontSize: baseFontSize,
@@ -298,12 +298,12 @@ class MdRenderer extends StatelessWidget {
       blockquoteDecoration: BoxDecoration(
         color: blockquoteBg,
         borderRadius: BorderRadius.circular(8),
-        border: Border(
-          left: BorderSide(color: blockquoteBorder, width: 3),
-        ),
+        border: Border(left: BorderSide(color: blockquoteBorder, width: 3)),
       ),
-      blockquotePadding:
-          const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      blockquotePadding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 8,
+      ),
       listBullet: TextStyle(color: accentColour, fontSize: baseFontSize),
       listIndent: 20,
       a: const TextStyle(
@@ -312,9 +312,7 @@ class MdRenderer extends StatelessWidget {
         decorationColor: Color(0xFF3498DB),
       ),
       horizontalRuleDecoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: hrColour, width: 1),
-        ),
+        border: Border(top: BorderSide(color: hrColour, width: 1)),
       ),
       pPadding: const EdgeInsets.only(bottom: 4),
       h1Padding: const EdgeInsets.only(bottom: 8, top: 4),
@@ -350,41 +348,49 @@ class MdRenderer extends StatelessWidget {
         styleSheet: styleSheet,
         extensionSet: extensionSet,
         shrinkWrap: false,
-        builders: {
-          'center': centerBuilder,
-          'customTable': tableBuilder,
+        builders: {'center': centerBuilder, 'customTable': tableBuilder},
+        sizedImageBuilder: (config) {
+          final uri = config.uri;
+          final cleanSrc = uri
+              .replace(fragment: '')
+              .toString()
+              .replaceAll(RegExp(r'\?$'), '');
+          final width =
+              config.width ??
+              (uri.fragment.isNotEmpty
+                  ? double.tryParse(
+                      RegExp(
+                            r'^(\d+)x\d+$',
+                          ).firstMatch(uri.fragment)?.group(1) ??
+                          '',
+                    )
+                  : null);
+          final height =
+              config.height ??
+              (uri.fragment.isNotEmpty
+                  ? double.tryParse(
+                      RegExp(
+                            r'^\d+x(\d+)$',
+                          ).firstMatch(uri.fragment)?.group(1) ??
+                          '',
+                    )
+                  : null);
+          return _buildImage(cleanSrc, width, height, a11y);
         },
-      sizedImageBuilder: (config) {
-        final uri = config.uri;
-        final cleanSrc = uri.replace(fragment: '').toString()
-            .replaceAll(RegExp(r'\?$'), '');
-        final width = config.width ?? (uri.fragment.isNotEmpty
-            ? double.tryParse(
-                RegExp(r'^(\d+)x\d+$').firstMatch(uri.fragment)?.group(1) ?? '')
-            : null);
-        final height = config.height ?? (uri.fragment.isNotEmpty
-            ? double.tryParse(
-                RegExp(r'^\d+x(\d+)$').firstMatch(uri.fragment)?.group(1) ?? '')
-            : null);
-        return _buildImage(cleanSrc, width, height, a11y);
-      },
-      onTapLink: (text, href, title) async {
-        if (href == null) return;
-        final url = Uri.tryParse(href);
-        if (url == null) return;
-        if (await canLaunchUrl(url)) {
-          await launchUrl(url, mode: LaunchMode.externalApplication);
-        }
-      },
-      softLineBreak: true,
-     )
+        onTapLink: (text, href, title) async {
+          if (href == null) return;
+          final url = Uri.tryParse(href);
+          if (url == null) return;
+          if (await canLaunchUrl(url)) {
+            await launchUrl(url, mode: LaunchMode.externalApplication);
+          }
+        },
+        softLineBreak: true,
+      ),
     );
 
     if (!inCard) {
-      return SizedBox(
-        width: double.infinity,
-        child: content,
-      );
+      return SizedBox(width: double.infinity, child: content);
     }
 
     return Container(
@@ -399,7 +405,11 @@ class MdRenderer extends StatelessWidget {
   }
 
   Widget _buildImage(
-      String cleanSrc, double? width, double? height, AccessibilityService a11y) {
+    String cleanSrc,
+    double? width,
+    double? height,
+    AccessibilityService a11y,
+  ) {
     Widget image;
 
     if (cleanSrc.startsWith('http://') || cleanSrc.startsWith('https://')) {
@@ -427,30 +437,25 @@ class MdRenderer extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: image,
-      ),
+      child: ClipRRect(borderRadius: BorderRadius.circular(8), child: image),
     );
   }
 
   Widget _brokenImage(String? alt, AccessibilityService a11y) => Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: a11y.cardBackground2,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.broken_image_outlined,
-                color: a11y.secondaryText, size: 16),
-            if (alt != null && alt.isNotEmpty) ...[
-              const SizedBox(width: 6),
-              Text(alt,
-                  style: TextStyle(color: a11y.secondaryText, fontSize: 12)),
-            ],
-          ],
-        ),
-      );
+    padding: const EdgeInsets.all(8),
+    decoration: BoxDecoration(
+      color: a11y.cardBackground2,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.broken_image_outlined, color: a11y.secondaryText, size: 16),
+        if (alt != null && alt.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Text(alt, style: TextStyle(color: a11y.secondaryText, fontSize: 12)),
+        ],
+      ],
+    ),
+  );
 }

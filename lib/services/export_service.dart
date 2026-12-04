@@ -17,14 +17,14 @@ class ExportService {
       final systemName = system?.name ?? 'My System';
 
       // ── Fetch all non-archived members ──────────────────────────────
-      final alters = await (db.select(db.alters)
-            ..where((a) => a.isArchived.equals(false)))
-          .get();
+      final alters = await (db.select(
+        db.alters,
+      )..where((a) => a.isArchived.equals(false))).get();
 
       // ── Fetch current front ─────────────────────────────────────────
-      final activeFront = await (db.select(db.frontEntries)
-            ..where((f) => f.endTime.isNull()))
-          .get();
+      final activeFront = await (db.select(
+        db.frontEntries,
+      )..where((f) => f.endTime.isNull())).get();
 
       // ── Fetch tags ──────────────────────────────────────────────────
       final allTags = await db.select(db.tags).get();
@@ -34,9 +34,9 @@ class ExportService {
       final allSubsystems = await db.select(db.subsystems).get();
 
       // ── Fetch custom fields (public only) ───────────────────────────
-      final allCustomFields = await (db.select(db.customFields)
-            ..where((cf) => cf.isPrivate.equals(false)))
-          .get();
+      final allCustomFields = await (db.select(
+        db.customFields,
+      )..where((cf) => cf.isPrivate.equals(false))).get();
 
       // ── Build members array ─────────────────────────────────────────
       final membersJson = alters.map((alter) {
@@ -54,10 +54,7 @@ class ExportService {
             .firstOrNull;
         final fields = allCustomFields
             .where((cf) => cf.alterId == alter.alterId)
-            .map((cf) => {
-                  'name': cf.fieldName,
-                  'value': cf.fieldValue ?? '',
-                })
+            .map((cf) => {'name': cf.fieldName, 'value': cf.fieldValue ?? ''})
             .where((cf) => (cf['value'] as String).isNotEmpty)
             .toList();
         final avatarUrl = alter.avatarUrl;
@@ -78,12 +75,16 @@ class ExportService {
       }).toList();
 
       // ── Build current_front array ───────────────────────────────────
-      final frontJson = activeFront.map((entry) => {
-            'alter_id': entry.alterId,
-            'since': entry.startTime.toIso8601String(),
-            'is_main_fronter': entry.isMainFronter,
-            'status': entry.status,
-          }).toList();
+      final frontJson = activeFront
+          .map(
+            (entry) => {
+              'alter_id': entry.alterId,
+              'since': entry.startTime.toIso8601String(),
+              'is_main_fronter': entry.isMainFronter,
+              'status': entry.status,
+            },
+          )
+          .toList();
 
       // ── Assemble final JSON ─────────────────────────────────────────
       final export = {
@@ -102,10 +103,9 @@ class ExportService {
       );
 
       // ── Share / save via system share sheet ─────────────────────────
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'application/json')],
-        subject: 'Multiplicity Discord Bot Export',
-      );
+      await Share.shareXFiles([
+        XFile(file.path, mimeType: 'application/json'),
+      ], subject: 'Multiplicity Discord Bot Export');
 
       return ExportResult(
         success: true,

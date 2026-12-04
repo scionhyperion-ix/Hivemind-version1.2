@@ -1,3 +1,6 @@
+import '../widgets/delete_action_card.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../services/member_search_service.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -5,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:drift/drift.dart' show Value, Expression;
 import '../database/database.dart';
 import '../main.dart';
+import '../services/custom_field_service.dart';
 import 'alter_profile.dart';
 import 'fronting.dart';
 import 'alter_templates.dart';
@@ -33,11 +37,18 @@ class MembersPageState extends State<MembersPage>
   final ScrollController _scrollController = ScrollController();
 
   String _search = '';
+  Set<int> _filterTagIds = {};
+  bool _includePrivateFields = false;
+  bool _reloadRequested = false;
+  int _listGeneration = 0;
+  String? _loadError;
+  final List<StreamSubscription> _filterSubscriptions = [];
   Timer? _searchDebounce;
 
   bool _selectionMode = false;
   final Set<int> _selectedIds = {};
   MemberSort _sort = MemberSort.displayAZ;
+  bool _showFrontingSection = true;
   Map<int, DateTime> _lastFrontCache = {};
 
   // ── Infinite scroll state ─────────────────────────────────────────────────
@@ -60,20 +71,49 @@ class MembersPageState extends State<MembersPage>
   @override
   void initState() {
     super.initState();
+    _loadListPreferences();
     _refreshLastFrontCache();
     _subscribeStreams();
+    for (final stream in [
+      db.select(db.customFields).watch(),
+      db.select(db.alterTags).watch(),
+      db.select(db.tags).watch(),
+    ]) {
+      _filterSubscriptions.add(
+        stream.listen((_) {
+          if (mounted && _pageVisible) _loadInitial();
+        }),
+      );
+    }
     _scrollController.addListener(_onScroll);
     _loadInitial();
   }
 
   @override
   void dispose() {
+    for (final subscription in _filterSubscriptions) {
+      subscription.cancel();
+    }
     _searchController.dispose();
     _scrollController.dispose();
     _searchDebounce?.cancel();
     _frontingIdsSub?.cancel();
     _changeListenerSub?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadListPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _sort =
+          MemberSort.values
+              .where((sort) => sort.name == prefs.getString('members_sort'))
+              .firstOrNull ??
+          MemberSort.displayAZ;
+      _showFrontingSection = prefs.getBool('members_show_fronting') ?? true;
+    });
+    _loadInitial();
   }
 
   void _onScroll() {
@@ -86,29 +126,34 @@ class MembersPageState extends State<MembersPage>
   }
 
   void _subscribeStreams() {
-  _frontingIdsSub = _frontingIdsStream.listen((data) {
-    if (!_pageVisible) return;
-    if (mounted) {
-      setState(() => _frontingIds = data);
-      _loadInitial();
-    }
-  });
+    _frontingIdsSub = _frontingIdsStream.listen((data) {
+      if (!_pageVisible) return;
+      if (mounted) {
+        setState(() => _frontingIds = data);
+        _loadInitial();
+      }
+    });
 
     final a11y = AccessibilityService.instance;
-    _changeListenerSub = (db.select(db.alters)
-          ..where((a) => a11y.hideSubsystemMembers
-              ? Expression.and(
-                  [a.isArchived.equals(false), a.subsystemId.isNull()])
-              : a.isArchived.equals(false))
-          ..limit(1))
-        .watch()
-        .distinct()
-        .listen((_) {
-      if (!_pageVisible || _isLoading) return;
-      Future.delayed(const Duration(milliseconds: 400), () {
-        if (mounted && !_isLoading) _loadInitial();
-      });
-    });
+    _changeListenerSub =
+        (db.select(db.alters)
+              ..where(
+                (a) => a11y.hideSubsystemMembers
+                    ? Expression.and([
+                        a.isArchived.equals(false),
+                        a.subsystemId.isNull(),
+                      ])
+                    : a.isArchived.equals(false),
+              )
+              ..limit(1))
+            .watch()
+            .distinct()
+            .listen((_) {
+              if (!_pageVisible) return;
+              Future.delayed(const Duration(milliseconds: 400), () {
+                if (mounted && _pageVisible) _loadInitial();
+              });
+            });
   }
 
   Stream<Set<int>> get _frontingIdsStream =>
@@ -117,31 +162,53 @@ class MembersPageState extends State<MembersPage>
           .map((entries) => entries.map((e) => e.alterId).toSet());
 
   Future<void> _loadInitial() async {
-    if (_isLoading) return;
-    if (mounted) setState(() => _isLoading = true);
-
-    final sorted = await _buildSortedList();
-    final slice = sorted.take(_pageSize).toList();
-
+    if (_isLoading) {
+      _reloadRequested = true;
+      return;
+    }
     if (!mounted) return;
+    _listGeneration++;
     setState(() {
-      _allSorted = sorted;
-      _alters = slice;
-      _totalCount = sorted.length;
-      _hasMore = sorted.length > _pageSize;
-      _isLoading = false;
+      _isLoading = true;
+      _loadError = null;
     });
+    try {
+      final sorted = await _buildSortedList();
+      if (!mounted) return;
+      setState(() {
+        _allSorted = sorted;
+        _alters = sorted.take(_pageSize).toList();
+        _totalCount = sorted.length;
+        _hasMore = sorted.length > _pageSize;
+      });
+    } catch (_) {
+      if (mounted)
+        setState(() => _loadError = 'Unable to load members. Please retry.');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        if (_reloadRequested) {
+          _reloadRequested = false;
+          _loadInitial();
+        }
+      }
+    }
   }
 
   Future<void> _loadMore() async {
-    if (_isLoadingMore || !_hasMore) return;
+    if (_isLoading || _isLoadingMore || !_hasMore) return;
     if (mounted) setState(() => _isLoadingMore = true);
 
+    final generation = _listGeneration;
     final nextStart = _alters.length;
     final slice = _allSorted.skip(nextStart).take(_pageSize).toList();
 
     await Future.delayed(const Duration(milliseconds: 50));
     if (!mounted) return;
+    if (generation != _listGeneration) {
+      setState(() => _isLoadingMore = false);
+      return;
+    }
     setState(() {
       _alters = [..._alters, ...slice];
       _hasMore = _alters.length < _allSorted.length;
@@ -152,36 +219,36 @@ class MembersPageState extends State<MembersPage>
   Future<List<Alter>> _buildSortedList() async {
     final a11y = AccessibilityService.instance;
 
-    final openEntries = await (db.select(db.frontEntries)
-          ..where((f) => f.endTime.isNull()))
-        .get();
-    final frontingIdSet = openEntries.map((e) => e.alterId).toSet();
-
     final q = db.select(db.alters)
-      ..where((a) => a11y.hideSubsystemMembers
-          ? Expression.and(
-              [a.isArchived.equals(false), a.subsystemId.isNull()])
-          : a.isArchived.equals(false));
+      ..where(
+        (a) => a11y.hideSubsystemMembers
+            ? Expression.and([
+                a.isArchived.equals(false),
+                a.subsystemId.isNull(),
+              ])
+            : a.isArchived.equals(false),
+      );
     var rows = await q.get();
 
-    if (_search.isNotEmpty) {
-      final sq = _search.toLowerCase();
-      rows = rows
-          .where((a) =>
-              a.name.toLowerCase().contains(sq) ||
-              (a.displayName?.toLowerCase().contains(sq) ?? false))
-          .toList();
-    }
+    rows = await MemberSearchService(db).filter(
+      rows,
+      query: _search,
+      tagIds: Set.of(_filterTagIds),
+      includePrivate: _includePrivateFields,
+    );
 
     switch (_sort) {
       case MemberSort.displayAZ:
-        rows.sort((a, b) => (a.displayName ?? a.name)
-            .toLowerCase()
-            .compareTo((b.displayName ?? b.name).toLowerCase()));
+        rows.sort(
+          (a, b) => (a.displayName ?? a.name).toLowerCase().compareTo(
+            (b.displayName ?? b.name).toLowerCase(),
+          ),
+        );
         break;
       case MemberSort.nameAZ:
-        rows.sort((a, b) =>
-            a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        rows.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
         break;
       case MemberSort.dateNewest:
         rows.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -201,12 +268,92 @@ class MembersPageState extends State<MembersPage>
         break;
     }
 
-    final frontingRows =
-        rows.where((a) => frontingIdSet.contains(a.alterId)).toList();
-    final restRows = rows
-        .where((a) => !frontingIdSet.contains(a.alterId))
-        .toList();
-    return [...frontingRows, ...restRows];
+    return [
+      ...rows.where((a) => a.isPinned),
+      ...rows.where((a) => !a.isPinned),
+    ];
+  }
+
+  Future<void> _showFilters() async {
+    final tags = await (db.select(
+      db.tags,
+    )..where((t) => t.systemId.equals(1))).get();
+    tags.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    if (!mounted) return;
+    final selected = Set<int>.of(_filterTagIds);
+    var includePrivate = _includePrivateFields;
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: const Text('Filter members'),
+          content: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Match all selected tags. Search also checks custom-field values.',
+                  ),
+                  if (tags.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('No tags yet.'),
+                    ),
+                  for (final tag in tags)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tag.name),
+                      value: selected.contains(tag.tagId),
+                      onChanged: (value) => refresh(() {
+                        if (value == true) {
+                          selected.add(tag.tagId);
+                        } else {
+                          selected.remove(tag.tagId);
+                        }
+                      }),
+                    ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Include private custom fields'),
+                    value: includePrivate,
+                    onChanged: (value) =>
+                        refresh(() => includePrivate = value ?? false),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => refresh(() {
+                selected.clear();
+                includePrivate = false;
+              }),
+              child: const Text('Reset filters'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (apply == true && mounted) {
+      setState(() {
+        _filterTagIds = selected;
+        _includePrivateFields = includePrivate;
+        _selectedIds.clear();
+      });
+      _loadInitial();
+    }
   }
 
   void _onSearchChanged(String value) {
@@ -296,7 +443,8 @@ class MembersPageState extends State<MembersPage>
     final confirm = await _confirmDialog(
       a11y: a11y,
       title: 'Archive ${_selectedIds.length} members?',
-      message: 'They will be moved to the archive and hidden from the member list.',
+      message:
+          'They will be moved to the archive and hidden from the member list.',
       confirmLabel: 'Archive',
       confirmColour: const Color(0xFFFFAA26),
     );
@@ -311,20 +459,25 @@ class MembersPageState extends State<MembersPage>
     final confirm = await _confirmDialog(
       a11y: a11y,
       title: 'Delete ${_selectedIds.length} members?',
-      message: 'This cannot be undone. All data for these members will be permanently deleted.',
+      message:
+          'This cannot be undone. All data for these members will be permanently deleted.',
       confirmLabel: 'Delete',
       confirmColour: const Color(0xFFFF6B6B),
     );
     if (!confirm) return;
-    await (db.delete(db.alters)
-          ..where((a) => a.alterId.isIn(_selectedIds.toList())))
-        .go();
+    await (db.delete(
+      db.alters,
+    )..where((a) => a.alterId.isIn(_selectedIds.toList()))).go();
     _exitSelectionMode();
   }
 
-  Future<void> _bulkTag(List<Alter> allAlters, AccessibilityService a11y) async {
-    final tags =
-        await (db.select(db.tags)..where((t) => t.systemId.equals(1))).get();
+  Future<void> _bulkTag(
+    List<Alter> allAlters,
+    AccessibilityService a11y,
+  ) async {
+    final tags = await (db.select(
+      db.tags,
+    )..where((t) => t.systemId.equals(1))).get();
     if (tags.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -362,9 +515,10 @@ class MembersPageState extends State<MembersPage>
                   Text(
                     'Add tags to ${_selectedIds.length} members',
                     style: TextStyle(
-                        color: a11y.primaryText,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800),
+                      color: a11y.primaryText,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Wrap(
@@ -383,7 +537,9 @@ class MembersPageState extends State<MembersPage>
                         }),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: isSelected
                                 ? colour.withValues(alpha: 0.3)
@@ -419,7 +575,8 @@ class MembersPageState extends State<MembersPage>
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                       child: Text(
                         pickedTagIds.isEmpty
@@ -441,9 +598,10 @@ class MembersPageState extends State<MembersPage>
     if (confirmed != true || pickedTagIds.isEmpty) return;
     for (final alterId in _selectedIds) {
       for (final tagId in pickedTagIds) {
-        await db.into(db.alterTags).insertOnConflictUpdate(
-              AlterTagsCompanion(
-                  alterId: Value(alterId), tagId: Value(tagId)),
+        await db
+            .into(db.alterTags)
+            .insertOnConflictUpdate(
+              AlterTagsCompanion(alterId: Value(alterId), tagId: Value(tagId)),
             );
       }
     }
@@ -451,7 +609,8 @@ class MembersPageState extends State<MembersPage>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-            'Added ${pickedTagIds.length} tag(s) to ${_selectedIds.length} members.'),
+          'Added ${pickedTagIds.length} tag(s) to ${_selectedIds.length} members.',
+        ),
         backgroundColor: const Color(0xFF2ECC71),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -477,7 +636,10 @@ class MembersPageState extends State<MembersPage>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: Text('Cancel', style: TextStyle(color: a11y.secondaryText)),
+              child: Text(
+                'Cancel',
+                style: TextStyle(color: a11y.secondaryText),
+              ),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
@@ -490,66 +652,82 @@ class MembersPageState extends State<MembersPage>
     return result ?? false;
   }
 
-  void _showSortSheet(AccessibilityService a11y) {
-    showModalBottomSheet(
+  Future<void> _showSortSheet(AccessibilityService a11y) async {
+    var sort = _sort;
+    var showFronting = _showFrontingSection;
+    final apply = await showDialog<bool>(
       context: context,
-      backgroundColor: a11y.cardBackground,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => Consumer<AccessibilityService>(
-        builder: (context, a11y, _) => Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Sort members',
-                  style: TextStyle(
-                      color: a11y.primaryText,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800)),
-              const SizedBox(height: 16),
-              ...[
-                (MemberSort.displayAZ, Icons.sort_by_alpha, 'Display name (A–Z)'),
-                (MemberSort.nameAZ, Icons.badge_outlined, 'Name (A–Z)'),
-                (MemberSort.lastFronted, Icons.swap_horiz_outlined, 'Last fronted'),
-                (MemberSort.dateNewest, Icons.calendar_today_outlined, 'Date added (newest)'),
-                (MemberSort.dateOldest, Icons.calendar_today_outlined, 'Date added (oldest)'),
-              ].map((entry) {
-                final (opt, icon, label) = entry;
-                final isSelected = _sort == opt;
-                return ListTile(
-                  leading: Icon(icon,
-                      color: isSelected ? a11y.primaryColor : a11y.secondaryText),
-                  title: Text(label,
-                      style: TextStyle(
-                          color: isSelected ? a11y.primaryText : a11y.secondaryText,
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w400)),
-                  trailing:
-                      isSelected ? Icon(Icons.check, color: a11y.primaryColor) : null,
-                  onTap: () {
-                    setState(() => _sort = opt);
-                    Navigator.pop(context);
-                    _loadInitial();
-                  },
-                );
-              }),
-              const SizedBox(height: 8),
-            ],
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: const Text('Member list settings'),
+          content: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Your choices are saved for next time. Pinned members appear first and on the dashboard.',
+                  ),
+                  for (final option in [
+                    (MemberSort.displayAZ, 'Display name (A–Z)'),
+                    (MemberSort.nameAZ, 'Name (A–Z)'),
+                    (MemberSort.lastFronted, 'Last fronted'),
+                    (MemberSort.dateNewest, 'Date added (newest)'),
+                    (MemberSort.dateOldest, 'Date added (oldest)'),
+                  ])
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(option.$2),
+                      trailing: sort == option.$1
+                          ? Icon(Icons.check, color: a11y.primaryColor)
+                          : null,
+                      onTap: () => refresh(() => sort = option.$1),
+                    ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Show fronting section'),
+                    value: showFronting,
+                    onChanged: (value) => refresh(() => showFronting = value),
+                  ),
+                ],
+              ),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save'),
+            ),
+          ],
         ),
       ),
     );
+    if (apply != true || !mounted) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('members_sort', sort.name);
+    await prefs.setBool('members_show_fronting', showFronting);
+    if (!mounted) return;
+    setState(() {
+      _sort = sort;
+      _showFrontingSection = showFronting;
+    });
+    _loadInitial();
   }
 
   void _quickFront(Alter alter, AccessibilityService a11y) async {
-    final existing = await (db.select(db.frontEntries)
-          ..where((f) => Expression.and([
+    final existing =
+        await (db.select(db.frontEntries)..where(
+              (f) => Expression.and([
                 f.alterId.equals(alter.alterId),
                 f.endTime.isNull(),
-              ])))
-        .getSingleOrNull();
+              ]),
+            ))
+            .getSingleOrNull();
 
     if (existing != null) {
       await (db.update(db.frontEntries)
@@ -573,65 +751,79 @@ class MembersPageState extends State<MembersPage>
         builder: (context, a11y, _) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             backgroundColor: a11y.cardBackground,
-            title: Text('Front as ${alter.displayName ?? alter.name}',
-                style: TextStyle(color: a11y.primaryText, fontSize: 16)),
+            title: Text(
+              'Front as ${alter.displayName ?? alter.name}',
+              style: TextStyle(color: a11y.primaryText, fontSize: 16),
+            ),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Status',
-                      style: TextStyle(color: a11y.secondaryText, fontSize: 12)),
+                  Text(
+                    'Status',
+                    style: TextStyle(color: a11y.secondaryText, fontSize: 12),
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: [
-                      'co-front',
-                      'co-conscious',
-                      'background',
-                      'switching'
-                    ].map((s) {
-                      final selected = selectedStatus == s;
-                      return GestureDetector(
-                        onTap: () => setDialogState(() {
-                          selectedStatus = selected ? null : s;
-                          if (!selected) customStatusController.clear();
-                        }),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? a11y.primaryColor
-                                : a11y.cardBackground2,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(s,
-                              style: TextStyle(
+                    children:
+                        [
+                          'co-front',
+                          'co-conscious',
+                          'background',
+                          'switching',
+                        ].map((s) {
+                          final selected = selectedStatus == s;
+                          return GestureDetector(
+                            onTap: () => setDialogState(() {
+                              selectedStatus = selected ? null : s;
+                              if (!selected) customStatusController.clear();
+                            }),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? a11y.primaryColor
+                                    : a11y.cardBackground2,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                s,
+                                style: TextStyle(
                                   color: selected
                                       ? Colors.white
                                       : a11y.secondaryText,
-                                  fontSize: 12)),
-                        ),
-                      );
-                    }).toList(),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: customStatusController,
                     style: TextStyle(color: a11y.primaryText, fontSize: 13),
-                    onChanged: (v) => setDialogState(() =>
-                        selectedStatus = v.trim().isEmpty ? null : v.trim()),
+                    onChanged: (v) => setDialogState(
+                      () => selectedStatus = v.trim().isEmpty ? null : v.trim(),
+                    ),
                     decoration: InputDecoration(
                       hintText: 'Or type a custom status…',
                       hintStyle: TextStyle(
-                          color: a11y.secondaryText.withValues(alpha: 0.5),
-                          fontSize: 13),
+                        color: a11y.secondaryText.withValues(alpha: 0.5),
+                        fontSize: 13,
+                      ),
                       filled: true,
                       fillColor: a11y.cardBackground2,
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -644,11 +836,14 @@ class MembersPageState extends State<MembersPage>
                       const Text('😊', style: TextStyle(fontSize: 16)),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text('Track Mood & Energy',
-                            style: TextStyle(
-                                color: a11y.primaryText,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14)),
+                        child: Text(
+                          'Track Mood & Energy',
+                          style: TextStyle(
+                            color: a11y.primaryText,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
                       ),
                       Switch(
                         value: trackMoodEnergy,
@@ -664,22 +859,31 @@ class MembersPageState extends State<MembersPage>
                       children: [
                         const Text('😊', style: TextStyle(fontSize: 14)),
                         const SizedBox(width: 8),
-                        Text('Mood',
-                            style: TextStyle(
-                                color: a11y.secondaryText, fontSize: 13)),
+                        Text(
+                          'Mood',
+                          style: TextStyle(
+                            color: a11y.secondaryText,
+                            fontSize: 13,
+                          ),
+                        ),
                         const Spacer(),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: a11y.primaryColor.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Text('${selectedMoodLevel ?? 3} / 5',
-                              style: TextStyle(
-                                  color: a11y.primaryColor,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12)),
+                          child: Text(
+                            '${selectedMoodLevel ?? 3} / 5',
+                            style: TextStyle(
+                              color: a11y.primaryColor,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -704,22 +908,31 @@ class MembersPageState extends State<MembersPage>
                       children: [
                         const Text('⚡', style: TextStyle(fontSize: 14)),
                         const SizedBox(width: 8),
-                        Text('Energy',
-                            style: TextStyle(
-                                color: a11y.secondaryText, fontSize: 13)),
+                        Text(
+                          'Energy',
+                          style: TextStyle(
+                            color: a11y.secondaryText,
+                            fontSize: 13,
+                          ),
+                        ),
                         const Spacer(),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: a11y.primaryColor.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Text('${selectedEnergy ?? 3} / 5',
-                              style: TextStyle(
-                                  color: a11y.primaryColor,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12)),
+                          child: Text(
+                            '${selectedEnergy ?? 3} / 5',
+                            style: TextStyle(
+                              color: a11y.primaryColor,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -749,7 +962,8 @@ class MembersPageState extends State<MembersPage>
                     decoration: InputDecoration(
                       hintText: 'Notes (optional)',
                       hintStyle: TextStyle(
-                          color: a11y.secondaryText.withValues(alpha: 0.6)),
+                        color: a11y.secondaryText.withValues(alpha: 0.6),
+                      ),
                       filled: true,
                       fillColor: a11y.cardBackground2,
                       border: OutlineInputBorder(
@@ -758,31 +972,38 @@ class MembersPageState extends State<MembersPage>
                       ),
                     ),
                   ),
-                                    const SizedBox(height: 8),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(Icons.star, color: const Color(0xFFFFAA26), size: 16),
+                      Icon(
+                        Icons.star,
+                        color: const Color(0xFFFFAA26),
+                        size: 16,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text('Set as main fronter',
-                            style: TextStyle(
-                                color: a11y.primaryText,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14)),
+                        child: Text(
+                          'Set as main fronter',
+                          style: TextStyle(
+                            color: a11y.primaryText,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
                       ),
-                    Switch(
-                      value: isMainFronter,
-                      onChanged: (v) => setDialogState(() {
-                        isMainFronter = v;
-                        if (v) {
-                          selectedStatus = 'main front';
-                          customStatusController.clear();
-                        } else if (selectedStatus == 'main front') {
-                          selectedStatus = null;
-                        }
-                      }),
-                      activeThumbColor: const Color(0xFFFFAA26),
-                     ),
+                      Switch(
+                        value: isMainFronter,
+                        onChanged: (v) => setDialogState(() {
+                          isMainFronter = v;
+                          if (v) {
+                            selectedStatus = 'main front';
+                            customStatusController.clear();
+                          } else if (selectedStatus == 'main front') {
+                            selectedStatus = null;
+                          }
+                        }),
+                        activeThumbColor: const Color(0xFFFFAA26),
+                      ),
                     ],
                   ),
                 ],
@@ -791,8 +1012,10 @@ class MembersPageState extends State<MembersPage>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child:
-                    Text('Cancel', style: TextStyle(color: a11y.secondaryText)),
+                child: Text(
+                  'Cancel',
+                  style: TextStyle(color: a11y.secondaryText),
+                ),
               ),
               TextButton(
                 onPressed: () async {
@@ -805,24 +1028,34 @@ class MembersPageState extends State<MembersPage>
                   }
                   final typed = notesController.text.trim();
                   if (typed.isNotEmpty) parts.add(typed);
-                  await db.into(db.frontEntries).insert(
-                    FrontEntriesCompanion(
-                      systemId: const Value(1),
-                      alterId: Value(alter.alterId),
-                      startTime: Value(DateTime.now()),
-                      isMainFronter: Value(isMainFronter),
-                      status: Value(selectedStatus),
-                      mood: Value(trackMoodEnergy ? (selectedMoodLevel ?? 3) : null),
-                      energy: Value(trackMoodEnergy ? (selectedEnergy ?? 3) : null),
-                      notes: Value(notesController.text.trim().isEmpty
-                          ? null
-                          : notesController.text.trim()),
-                    ),
-                  );
+                  await db
+                      .into(db.frontEntries)
+                      .insert(
+                        FrontEntriesCompanion(
+                          systemId: const Value(1),
+                          alterId: Value(alter.alterId),
+                          startTime: Value(DateTime.now()),
+                          isMainFronter: Value(isMainFronter),
+                          status: Value(selectedStatus),
+                          mood: Value(
+                            trackMoodEnergy ? (selectedMoodLevel ?? 3) : null,
+                          ),
+                          energy: Value(
+                            trackMoodEnergy ? (selectedEnergy ?? 3) : null,
+                          ),
+                          notes: Value(
+                            notesController.text.trim().isEmpty
+                                ? null
+                                : notesController.text.trim(),
+                          ),
+                        ),
+                      );
                   if (mounted) Navigator.pop(context);
                 },
-                child: Text('Start Front',
-                    style: TextStyle(color: a11y.primaryColor)),
+                child: Text(
+                  'Start Front',
+                  style: TextStyle(color: a11y.primaryColor),
+                ),
               ),
             ],
           ),
@@ -840,34 +1073,40 @@ class MembersPageState extends State<MembersPage>
 
     // Alters currently fronting (for the horizontal strip)
     final frontingAlters = _allSorted
-        .where((a) => _frontingIds.contains(a.alterId))
+        .where((a) => _frontingIds.contains(a.alterId) && !a.isPinned)
         .toList();
     final showFrontingStrip =
-        frontingAlters.isNotEmpty && _search.isEmpty && !_selectionMode;
+        _showFrontingSection &&
+        frontingAlters.isNotEmpty &&
+        _search.isEmpty &&
+        _filterTagIds.isEmpty &&
+        !_selectionMode;
 
     // ── KEY FIX: exclude fronting alters from the main list ──────────────
     final displayAlters = showFrontingStrip
-        ? _alters.where((a) => !_frontingIds.contains(a.alterId)).toList()
+        ? _alters
+              .where((a) => a.isPinned || !_frontingIds.contains(a.alterId))
+              .toList()
         : _alters;
 
     return Scaffold(
       backgroundColor: a11y.scaffoldBackground,
       floatingActionButton: _selectionMode
-      ? null  // hide FAB during selection mode
-      : FloatingActionButton(
-          backgroundColor: a11y.primaryColor,
-          foregroundColor: Colors.white,
-          onPressed: () => showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: a11y.cardBackground,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ? null // hide FAB during selection mode
+          : FloatingActionButton(
+              backgroundColor: a11y.primaryColor,
+              foregroundColor: Colors.white,
+              onPressed: () => showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: a11y.cardBackground,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                ),
+                builder: (_) => const AlterModal(),
+              ),
+              child: const Icon(Icons.add),
             ),
-            builder: (_) => const AlterModal(),
-          ),
-          child: const Icon(Icons.add),
-        ),
       body: Column(
         children: [
           if (_selectionMode)
@@ -889,14 +1128,16 @@ class MembersPageState extends State<MembersPage>
                     onChanged: _onSearchChanged,
                     style: TextStyle(color: a11y.primaryText),
                     decoration: InputDecoration(
-                      hintText: 'Search members...',
+                      hintText: 'Search names or field values...',
                       hintStyle: TextStyle(color: a11y.secondaryText),
-                      prefixIcon:
-                          Icon(Icons.search, color: a11y.secondaryText),
+                      prefixIcon: Icon(Icons.search, color: a11y.secondaryText),
                       suffixIcon: _search.isNotEmpty
                           ? IconButton(
-                              icon: Icon(Icons.clear,
-                                  color: a11y.secondaryText, size: 18),
+                              icon: Icon(
+                                Icons.clear,
+                                color: a11y.secondaryText,
+                                size: 18,
+                              ),
                               onPressed: () {
                                 _searchController.clear();
                                 _searchDebounce?.cancel();
@@ -931,161 +1172,203 @@ class MembersPageState extends State<MembersPage>
                               : Colors.transparent,
                         ),
                       ),
-                      child: Icon(Icons.sort,
-                          color: _sort != MemberSort.displayAZ
-                              ? const Color(0xFF9B59B6)
-                              : a11y.secondaryText,
-                          size: 22),
+                      child: Icon(
+                        Icons.sort,
+                        color: _sort != MemberSort.displayAZ
+                            ? const Color(0xFF9B59B6)
+                            : a11y.secondaryText,
+                        size: 22,
+                      ),
                     ),
                   ),
                 ],
               ],
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _showFilters,
+                icon: const Icon(Icons.filter_list),
+                label: Text(
+                  'Filter members${_filterTagIds.isEmpty ? '' : ' (${_filterTagIds.length} tags)'}${_includePrivateFields ? ' · Private fields included' : ''}',
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
           Expanded(
-            child: _isLoading
+            child: _loadError != null
                 ? Center(
-                    child: CircularProgressIndicator(color: a11y.primaryColor))
+                    child: TextButton(
+                      onPressed: _loadInitial,
+                      child: Text(_loadError!),
+                    ),
+                  )
+                : _isLoading
+                ? Center(
+                    child: CircularProgressIndicator(color: a11y.primaryColor),
+                  )
                 : _alters.isEmpty
-                    ? Center(
-                        child: Text(
-                          _totalCount == 0
-                              ? 'No members yet.\nTap + to add one!'
-                              : 'No results for "$_search"',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 16),
-                        ),
-                      )
-                    : CustomScrollView(
-                        controller: _scrollController,
-                        cacheExtent: 600,
-                        slivers: [
-                          // ── Currently Fronting horizontal strip ──────
-                          if (showFrontingStrip) ...[
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                                child: _SectionLabel(
-                                  icon: Icons.bolt,
-                                  label: 'Currently Fronting',
-                                  a11y: a11y,
-                                ),
-                              ),
+                ? Center(
+                    child: Text(
+                      _search.isEmpty && _filterTagIds.isEmpty
+                          ? 'No members yet.\nTap + to add one!'
+                          : 'No members match your search and tags.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: a11y.secondaryText, fontSize: 16),
+                    ),
+                  )
+                : CustomScrollView(
+                    controller: _scrollController,
+                    cacheExtent: 600,
+                    slivers: [
+                      // ── Currently Fronting horizontal strip ──────
+                      if (showFrontingStrip) ...[
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            child: _SectionLabel(
+                              icon: Icons.bolt,
+                              label: 'Currently Fronting',
+                              a11y: a11y,
                             ),
-                            SliverToBoxAdapter(
-                              child: SizedBox(
-                                height: 160,
-                                child: ListView.builder(
-                                  scrollDirection: Axis.horizontal,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16),
-                                  itemCount: frontingAlters.length,
-                                  itemBuilder: (context, index) => SizedBox(
-                                    width: 120,
-                                    child: Padding(
-                                      padding:
-                                          const EdgeInsets.only(right: 10),
-                                      child: _FrontingTile(
-                                        alter: frontingAlters[index],
-                                        onTap: () => Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => AlterProfilePage(
-                                                alter: frontingAlters[index]),
-                                          ),
+                          ),
+                        ),
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: 160,
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              itemCount: frontingAlters.length,
+                              itemBuilder: (context, index) => SizedBox(
+                                width: 120,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(right: 10),
+                                  child: _FrontingTile(
+                                    alter: frontingAlters[index],
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => AlterProfilePage(
+                                          alter: frontingAlters[index],
                                         ),
-                                        onStopFront: () => _quickFront(
-                                            frontingAlters[index], a11y),
                                       ),
+                                    ),
+                                    onStopFront: () => _quickFront(
+                                      frontingAlters[index],
+                                      a11y,
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-                                child: _SectionLabel(
-                                  icon: Icons.people_outline,
-                                  label: 'All Members',
-                                  a11y: a11y,
-                                ),
-                              ),
-                            ),
-                          ],
-
-                          // ── Main list (fronting alters excluded) ─────
-                          SliverPadding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            sliver: SliverList(
-                              delegate: SliverChildBuilderDelegate(
-                                (context, index) {
-                                  if (index < displayAlters.length) {
-                                    final alter = displayAlters[index];
-                                    return RepaintBoundary(
-                                      key: ValueKey(alter.alterId),
-                                      child: _MemberCard(
-                                        alter: alter,
-                                        isFronting: _frontingIds
-                                            .contains(alter.alterId),
-                                        isSelected: _selectedIds
-                                            .contains(alter.alterId),
-                                        selectionMode: _selectionMode,
-                                        onTap: () {
-                                          if (_selectionMode) {
-                                            _toggleSelection(alter.alterId);
-                                          } else {
-                                            Navigator.push(
-                                                context,
-                                                MaterialPageRoute(
-                                                    builder: (_) =>
-                                                        AlterProfilePage(
-                                                            alter: alter)));
-                                          }
-                                        },
-                                        onLongPress: () {
-                                          if (!_selectionMode)
-                                            _enterSelectionMode(alter.alterId);
-                                        },
-                                        onQuickFront: () =>
-                                            _quickFront(alter, a11y),
-                                        onDelete: () async {
-                                          await (db.delete(db.alterTags)
-                                                ..where((at) => at.alterId
-                                                    .equals(alter.alterId)))
-                                              .go();
-                                          await (db.delete(db.alters)
-                                                ..where((a) => a.alterId
-                                                    .equals(alter.alterId)))
-                                              .go();
-                                        },
-                                      ),
-                                    );
-                                  }
-                                  return _isLoadingMore
-                                      ? Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 16),
-                                          child: Center(
-                                            child: SizedBox(
-                                              width: 24,
-                                              height: 24,
-                                              child: CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                  color: a11y.primaryColor),
-                                            ),
-                                          ),
-                                        )
-                                      : const SizedBox(height: 80);
-                                },
-                                childCount: displayAlters.length + 1,
-                              ),
+                          ),
+                        ),
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                            child: _SectionLabel(
+                              icon: Icons.people_outline,
+                              label: 'All Members',
+                              a11y: a11y,
                             ),
                           ),
-                        ],
+                        ),
+                      ],
+
+                      // ── Main list (fronting alters excluded) ─────
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate((
+                            context,
+                            index,
+                          ) {
+                            if (index < displayAlters.length) {
+                              final alter = displayAlters[index];
+                              return RepaintBoundary(
+                                key: ValueKey(alter.alterId),
+                                child: _MemberCard(
+                                  alter: alter,
+                                  isFronting: _frontingIds.contains(
+                                    alter.alterId,
+                                  ),
+                                  isSelected: _selectedIds.contains(
+                                    alter.alterId,
+                                  ),
+                                  selectionMode: _selectionMode,
+                                  onTap: () {
+                                    if (_selectionMode) {
+                                      _toggleSelection(alter.alterId);
+                                    } else {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              AlterProfilePage(alter: alter),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  onLongPress: () {
+                                    if (!_selectionMode)
+                                      _enterSelectionMode(alter.alterId);
+                                  },
+                                  onPin: () async {
+                                    await (db.update(db.alters)..where(
+                                          (a) =>
+                                              a.alterId.equals(alter.alterId),
+                                        ))
+                                        .write(
+                                          AltersCompanion(
+                                            isPinned: Value(!alter.isPinned),
+                                          ),
+                                        );
+                                  },
+                                  onQuickFront: () => _quickFront(alter, a11y),
+                                  onDelete: () => db.transaction(() async {
+                                    await (db.delete(db.alterTags)..where(
+                                          (at) =>
+                                              at.alterId.equals(alter.alterId),
+                                        ))
+                                        .go();
+                                    await (db.delete(db.alters)..where(
+                                          (a) =>
+                                              a.alterId.equals(alter.alterId),
+                                        ))
+                                        .go();
+                                  }),
+                                ),
+                              );
+                            }
+                            return _isLoadingMore
+                                ? Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 16,
+                                    ),
+                                    child: Center(
+                                      child: SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: a11y.primaryColor,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox(height: 80);
+                          }, childCount: displayAlters.length + 1),
+                        ),
                       ),
+                    ],
+                  ),
           ),
           if (!_isLoading && _alters.isNotEmpty)
             Container(
@@ -1094,8 +1377,7 @@ class MembersPageState extends State<MembersPage>
               child: Center(
                 child: Text(
                   '$_totalCount members',
-                  style:
-                      TextStyle(color: a11y.dividerColor, fontSize: 11),
+                  style: TextStyle(color: a11y.dividerColor, fontSize: 11),
                 ),
               ),
             ),
@@ -1208,20 +1490,21 @@ class _FrontingTile extends StatelessWidget {
                                 path: alter.avatarPath!,
                                 fit: BoxFit.cover,
                                 width: 40,
-                                height: 40)
+                                height: 40,
+                              )
                             : hasNetworkAvatar
-                                ? CachedNetworkImage(
-                                    imageUrl: alter.avatarUrl!,
-                                    fit: BoxFit.cover,
-                                    width: 40,
-                                    height: 40,
-                                    fadeInDuration:
-                                        const Duration(milliseconds: 200),
-                                    errorWidget: (_, __, ___) =>
-                                        _initials(colour),
-                                    placeholder: (_, __) => _initials(colour),
-                                  )
-                                : _initials(colour),
+                            ? CachedNetworkImage(
+                                imageUrl: alter.avatarUrl!,
+                                fit: BoxFit.cover,
+                                width: 40,
+                                height: 40,
+                                fadeInDuration: const Duration(
+                                  milliseconds: 200,
+                                ),
+                                errorWidget: (_, __, ___) => _initials(colour),
+                                placeholder: (_, __) => _initials(colour),
+                              )
+                            : _initials(colour),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -1231,18 +1514,20 @@ class _FrontingTile extends StatelessWidget {
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
-                        shadows: [
-                          Shadow(color: Colors.black54, blurRadius: 4)
-                        ],
+                        shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
                       ),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 1,
                     ),
                     if (alter.pronouns != null)
-                      Text(alter.pronouns!,
-                          style: const TextStyle(
-                              color: Colors.white60, fontSize: 10),
-                          overflow: TextOverflow.ellipsis),
+                      Text(
+                        alter.pronouns!,
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 10,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                   ],
                 ),
               ),
@@ -1258,8 +1543,11 @@ class _FrontingTile extends StatelessWidget {
                       color: a11y.primaryColor.withValues(alpha: 0.85),
                       borderRadius: BorderRadius.circular(7),
                     ),
-                    child: const Icon(Icons.stop,
-                        color: Colors.white, size: 14),
+                    child: const Icon(
+                      Icons.stop,
+                      color: Colors.white,
+                      size: 14,
+                    ),
                   ),
                 ),
               ),
@@ -1271,27 +1559,27 @@ class _FrontingTile extends StatelessWidget {
   }
 
   Widget _gradientBg(Color colour) => Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              colour.withValues(alpha: 0.5),
-              colour.withValues(alpha: 0.1),
-            ],
-          ),
-        ),
-      );
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [colour.withValues(alpha: 0.5), colour.withValues(alpha: 0.1)],
+      ),
+    ),
+  );
 
   Widget _initials(Color colour) => CircleAvatar(
-        radius: 20,
-        backgroundColor: colour,
-        child: Text(alter.name[0].toUpperCase(),
-            style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 14)),
-      );
+    radius: 20,
+    backgroundColor: colour,
+    child: Text(
+      alter.name[0].toUpperCase(),
+      style: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w800,
+        fontSize: 14,
+      ),
+    ),
+  );
 }
 
 // ── Member Card ───────────────────────────────────────────────────────────────
@@ -1304,7 +1592,8 @@ class _MemberCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback onQuickFront;
-  final VoidCallback onDelete;
+  final VoidCallback onPin;
+  final Future<void> Function() onDelete;
 
   const _MemberCard({
     required this.alter,
@@ -1314,6 +1603,7 @@ class _MemberCard extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onQuickFront,
+    required this.onPin,
     required this.onDelete,
   });
 
@@ -1338,48 +1628,47 @@ class _MemberCard extends StatelessWidget {
     final colour = _colour;
     final hasBanner = _fileExists(alter.bannerPath);
     final hasAvatar = _fileExists(alter.avatarPath);
-    final hasNetworkAvatar = !hasAvatar && (alter.avatarUrl?.isNotEmpty == true);
-    final hasNetworkBanner = !hasBanner && (alter.bannerUrl?.isNotEmpty == true);
+    final hasNetworkAvatar =
+        !hasAvatar && (alter.avatarUrl?.isNotEmpty == true);
+    final hasNetworkBanner =
+        !hasBanner && (alter.bannerUrl?.isNotEmpty == true);
 
-    return Dismissible(
+    return DeleteActionCard(
       key: ValueKey('dismiss_${alter.alterId}'),
-      direction:
-          selectionMode ? DismissDirection.none : DismissDirection.endToStart,
-      background: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.only(right: 20),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFF6B6B).withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        alignment: Alignment.centerRight,
-        child: const Icon(Icons.delete_outline, color: Colors.white, size: 22),
-      ),
-      confirmDismiss: (_) async {
+      enabled: !selectionMode,
+      confirmDelete: () async {
         return await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: a11y.cardBackground,
-            title: Text('Delete ${alter.displayName ?? alter.name}?',
-                style: TextStyle(color: a11y.primaryText)),
-            content: Text('This cannot be undone.',
-                style: TextStyle(color: a11y.secondaryText)),
+            title: Text(
+              'Delete ${alter.displayName ?? alter.name}?',
+              style: TextStyle(color: a11y.primaryText),
+            ),
+            content: Text(
+              'This cannot be undone.',
+              style: TextStyle(color: a11y.secondaryText),
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child:
-                    Text('Cancel', style: TextStyle(color: a11y.secondaryText)),
+                child: Text(
+                  'Cancel',
+                  style: TextStyle(color: a11y.secondaryText),
+                ),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Delete',
-                    style: TextStyle(color: Color(0xFFFF6B6B))),
+                child: const Text(
+                  'Delete',
+                  style: TextStyle(color: Color(0xFFFF6B6B)),
+                ),
               ),
             ],
           ),
         );
       },
-      onDismissed: (_) => onDelete(),
+      onDelete: () => onDelete(),
       child: GestureDetector(
         onTap: onTap,
         onLongPress: onLongPress,
@@ -1399,10 +1688,11 @@ class _MemberCard extends StatelessWidget {
             border: isSelected
                 ? Border.all(color: a11y.primaryColor, width: 2)
                 : isFronting
-                    ? Border.all(
-                        color: a11y.primaryColor.withValues(alpha: 0.5),
-                        width: 1.5)
-                    : null,
+                ? Border.all(
+                    color: a11y.primaryColor.withValues(alpha: 0.5),
+                    width: 1.5,
+                  )
+                : null,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
@@ -1410,16 +1700,19 @@ class _MemberCard extends StatelessWidget {
               children: [
                 Positioned.fill(
                   child: hasBanner
-                      ? _LazyFileImage(path: alter.bannerPath!, fit: BoxFit.cover)
+                      ? _LazyFileImage(
+                          path: alter.bannerPath!,
+                          fit: BoxFit.cover,
+                        )
                       : hasNetworkBanner
-                          ? CachedNetworkImage(
-                              imageUrl: alter.bannerUrl!,
-                              fit: BoxFit.cover,
-                              fadeInDuration: const Duration(milliseconds: 200),
-                              errorWidget: (_, __, ___) => _gradientBg(colour),
-                              placeholder: (_, __) => _gradientBg(colour),
-                            )
-                          : _gradientBg(colour),
+                      ? CachedNetworkImage(
+                          imageUrl: alter.bannerUrl!,
+                          fit: BoxFit.cover,
+                          fadeInDuration: const Duration(milliseconds: 200),
+                          errorWidget: (_, __, ___) => _gradientBg(colour),
+                          placeholder: (_, __) => _gradientBg(colour),
+                        )
+                      : _gradientBg(colour),
                 ),
                 Positioned.fill(
                   child: Container(
@@ -1436,8 +1729,10 @@ class _MemberCard extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   child: Row(
                     children: [
                       if (selectionMode)
@@ -1447,7 +1742,8 @@ class _MemberCard extends StatelessWidget {
                           activeColor: a11y.primaryColor,
                           side: const BorderSide(color: Colors.white54),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(4)),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
                         )
                       else
                         ClipOval(
@@ -1459,21 +1755,22 @@ class _MemberCard extends StatelessWidget {
                                     path: alter.avatarPath!,
                                     fit: BoxFit.cover,
                                     width: 44,
-                                    height: 44)
+                                    height: 44,
+                                  )
                                 : hasNetworkAvatar
-                                    ? CachedNetworkImage(
-                                        imageUrl: alter.avatarUrl!,
-                                        fit: BoxFit.cover,
-                                        width: 44,
-                                        height: 44,
-                                        fadeInDuration:
-                                            const Duration(milliseconds: 200),
-                                        errorWidget: (_, __, ___) =>
-                                            _initials(colour),
-                                        placeholder: (_, __) =>
-                                            _initials(colour),
-                                      )
-                                    : _initials(colour),
+                                ? CachedNetworkImage(
+                                    imageUrl: alter.avatarUrl!,
+                                    fit: BoxFit.cover,
+                                    width: 44,
+                                    height: 44,
+                                    fadeInDuration: const Duration(
+                                      milliseconds: 200,
+                                    ),
+                                    errorWidget: (_, __, ___) =>
+                                        _initials(colour),
+                                    placeholder: (_, __) => _initials(colour),
+                                  )
+                                : _initials(colour),
                           ),
                         ),
                       const SizedBox(width: 12),
@@ -1485,22 +1782,40 @@ class _MemberCard extends StatelessWidget {
                             Text(
                               alter.displayName ?? alter.name,
                               style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15,
-                                  shadows: [
-                                    Shadow(
-                                        color: Colors.black54, blurRadius: 4)
-                                  ]),
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                                shadows: [
+                                  Shadow(color: Colors.black54, blurRadius: 4),
+                                ],
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                             if (alter.pronouns != null)
-                              Text(alter.pronouns!,
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 12)),
+                              Text(
+                                alter.pronouns!,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
+                              ),
                           ],
                         ),
                       ),
+                      if (!selectionMode)
+                        IconButton(
+                          tooltip: alter.isPinned
+                              ? 'Unpin member'
+                              : 'Pin member',
+                          onPressed: onPin,
+                          icon: Icon(
+                            alter.isPinned
+                                ? Icons.push_pin
+                                : Icons.push_pin_outlined,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
                       if (!selectionMode)
                         GestureDetector(
                           onTap: onQuickFront,
@@ -1531,27 +1846,27 @@ class _MemberCard extends StatelessWidget {
   }
 
   Widget _gradientBg(Color colour) => Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [
-              colour.withValues(alpha: 0.6),
-              colour.withValues(alpha: 0.1),
-            ],
-          ),
-        ),
-      );
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [colour.withValues(alpha: 0.6), colour.withValues(alpha: 0.1)],
+      ),
+    ),
+  );
 
   Widget _initials(Color colour) => CircleAvatar(
-        radius: 22,
-        backgroundColor: colour,
-        child: Text(alter.name[0].toUpperCase(),
-            style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 16)),
-      );
+    radius: 22,
+    backgroundColor: colour,
+    child: Text(
+      alter.name[0].toUpperCase(),
+      style: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w800,
+        fontSize: 16,
+      ),
+    ),
+  );
 }
 
 // ── Lazy file image ───────────────────────────────────────────────────────────
@@ -1619,45 +1934,53 @@ class _BulkActionBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('$selectedCount selected',
-              style: TextStyle(
-                  color: a11y.primaryText,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13)),
+          Text(
+            '$selectedCount selected',
+            style: TextStyle(
+              color: a11y.primaryText,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+          ),
           const SizedBox(height: 6),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
                 _ActionButton(
-                    icon: Icons.swap_horiz_outlined,
-                    label: 'Front',
-                    colour: const Color(0xFF2ECC71),
-                    onTap: onFront),
+                  icon: Icons.swap_horiz_outlined,
+                  label: 'Front',
+                  colour: const Color(0xFF2ECC71),
+                  onTap: onFront,
+                ),
                 const SizedBox(width: 8),
                 _ActionButton(
-                    icon: Icons.label_outline,
-                    label: 'Tag',
-                    colour: const Color(0xFF9B59B6),
-                    onTap: onTag),
+                  icon: Icons.label_outline,
+                  label: 'Tag',
+                  colour: const Color(0xFF9B59B6),
+                  onTap: onTag,
+                ),
                 const SizedBox(width: 8),
                 _ActionButton(
-                    icon: Icons.archive_outlined,
-                    label: 'Archive',
-                    colour: const Color(0xFFFFAA26),
-                    onTap: onArchive),
+                  icon: Icons.archive_outlined,
+                  label: 'Archive',
+                  colour: const Color(0xFFFFAA26),
+                  onTap: onArchive,
+                ),
                 const SizedBox(width: 8),
                 _ActionButton(
-                    icon: Icons.delete_outline,
-                    label: 'Delete',
-                    colour: const Color(0xFFFF6B6B),
-                    onTap: onDelete),
+                  icon: Icons.delete_outline,
+                  label: 'Delete',
+                  colour: const Color(0xFFFF6B6B),
+                  onTap: onDelete,
+                ),
                 const SizedBox(width: 8),
                 _ActionButton(
-                    icon: Icons.select_all,
-                    label: 'All',
-                    colour: a11y.secondaryText,
-                    onTap: onSelectAll),
+                  icon: Icons.select_all,
+                  label: 'All',
+                  colour: a11y.secondaryText,
+                  onTap: onSelectAll,
+                ),
               ],
             ),
           ),
@@ -1696,11 +2019,14 @@ class _ActionButton extends StatelessWidget {
           children: [
             Icon(icon, color: colour, size: 16),
             const SizedBox(width: 4),
-            Text(label,
-                style: TextStyle(
-                    color: colour,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600)),
+            Text(
+              label,
+              style: TextStyle(
+                color: colour,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       ),
@@ -1798,20 +2124,21 @@ class PinnedCard extends StatelessWidget {
                                 path: alter.avatarPath!,
                                 fit: BoxFit.cover,
                                 width: 40,
-                                height: 40)
+                                height: 40,
+                              )
                             : hasNetworkAvatar
-                                ? CachedNetworkImage(
-                                    imageUrl: alter.avatarUrl!,
-                                    fit: BoxFit.cover,
-                                    width: 40,
-                                    height: 40,
-                                    fadeInDuration:
-                                        const Duration(milliseconds: 200),
-                                    errorWidget: (_, __, ___) =>
-                                        _initials(colour),
-                                    placeholder: (_, __) => _initials(colour),
-                                  )
-                                : _initials(colour),
+                            ? CachedNetworkImage(
+                                imageUrl: alter.avatarUrl!,
+                                fit: BoxFit.cover,
+                                width: 40,
+                                height: 40,
+                                fadeInDuration: const Duration(
+                                  milliseconds: 200,
+                                ),
+                                errorWidget: (_, __, ___) => _initials(colour),
+                                placeholder: (_, __) => _initials(colour),
+                              )
+                            : _initials(colour),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -1821,18 +2148,20 @@ class PinnedCard extends StatelessWidget {
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
-                        shadows: [
-                          Shadow(color: Colors.black54, blurRadius: 4)
-                        ],
+                        shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
                       ),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 1,
                     ),
                     if (alter.pronouns != null)
-                      Text(alter.pronouns!,
-                          style: const TextStyle(
-                              color: Colors.white60, fontSize: 10),
-                          overflow: TextOverflow.ellipsis),
+                      Text(
+                        alter.pronouns!,
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 10,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                   ],
                 ),
               ),
@@ -1840,12 +2169,14 @@ class PinnedCard extends StatelessWidget {
                 top: 8,
                 right: 8,
                 child: StreamBuilder<List<FrontEntry>>(
-                  stream: (db.select(db.frontEntries)
-                        ..where((f) => Expression.and([
+                  stream:
+                      (db.select(db.frontEntries)..where(
+                            (f) => Expression.and([
                               f.alterId.equals(alter.alterId),
                               f.endTime.isNull(),
-                            ])))
-                      .watch(),
+                            ]),
+                          ))
+                          .watch(),
                   builder: (context, snap) {
                     final isFronting = (snap.data ?? []).isNotEmpty;
                     return GestureDetector(
@@ -1876,27 +2207,27 @@ class PinnedCard extends StatelessWidget {
   }
 
   Widget _gradientBg(Color colour) => Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              colour.withValues(alpha: 0.5),
-              colour.withValues(alpha: 0.1),
-            ],
-          ),
-        ),
-      );
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [colour.withValues(alpha: 0.5), colour.withValues(alpha: 0.1)],
+      ),
+    ),
+  );
 
   Widget _initials(Color colour) => CircleAvatar(
-        radius: 20,
-        backgroundColor: colour,
-        child: Text(alter.name[0].toUpperCase(),
-            style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 14)),
-      );
+    radius: 20,
+    backgroundColor: colour,
+    child: Text(
+      alter.name[0].toUpperCase(),
+      style: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w800,
+        fontSize: 14,
+      ),
+    ),
+  );
 }
 
 // ── Section label ─────────────────────────────────────────────────────────────
@@ -1905,8 +2236,11 @@ class _SectionLabel extends StatelessWidget {
   final IconData icon;
   final String label;
   final AccessibilityService a11y;
-  const _SectionLabel(
-      {required this.icon, required this.label, required this.a11y});
+  const _SectionLabel({
+    required this.icon,
+    required this.label,
+    required this.a11y,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1914,13 +2248,15 @@ class _SectionLabel extends StatelessWidget {
       children: [
         Icon(icon, color: a11y.primaryColor, size: 14),
         const SizedBox(width: 6),
-        Text(label,
-            style: TextStyle(
-              color: a11y.primaryColor,
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
-              letterSpacing: 1.2,
-            )),
+        Text(
+          label,
+          style: TextStyle(
+            color: a11y.primaryColor,
+            fontWeight: FontWeight.w800,
+            fontSize: 13,
+            letterSpacing: 1.2,
+          ),
+        ),
       ],
     );
   }
@@ -1946,6 +2282,8 @@ class AlterModalState extends State<AlterModal> {
   List<int> _selectedTagIds = [];
   List<Subsystem> _subsystems = [];
   List<Tag> _tags = [];
+  List<Map<String, dynamic>> _templateFields = [];
+  bool _saving = false;
   bool _previewDescription = false;
 
   @override
@@ -1966,13 +2304,14 @@ class AlterModalState extends State<AlterModal> {
   Future<void> _loadSubsystemsAndTags() async {
     // Remove the systemId filter — fetch all subsystems
     final subsystems = await db.select(db.subsystems).get();
-    final tags =
-        await (db.select(db.tags)..where((t) => t.systemId.equals(1))).get();
+    final tags = await (db.select(
+      db.tags,
+    )..where((t) => t.systemId.equals(1))).get();
     List<int> selectedTagIds = [];
     if (widget.alter != null) {
-      final alterTags = await (db.select(db.alterTags)
-            ..where((at) => at.alterId.equals(widget.alter!.alterId)))
-          .get();
+      final alterTags = await (db.select(
+        db.alterTags,
+      )..where((at) => at.alterId.equals(widget.alter!.alterId))).get();
       selectedTagIds = alterTags.map((at) => at.tagId).toList();
     }
     if (mounted) {
@@ -2012,8 +2351,9 @@ class AlterModalState extends State<AlterModal> {
 
   Future<void> _applyTemplate() async {
     final template = await showTemplatePicker(context);
-    if (template == null) return;
+    if (template == null || !mounted) return;
     setState(() {
+      _templateFields = parseTemplateFields(template);
       _pronounsController.text = template.pronouns ?? '';
       _descriptionController.text = template.description ?? '';
       _selectedColour = _parseColour(template.colour);
@@ -2021,55 +2361,74 @@ class AlterModalState extends State<AlterModal> {
   }
 
   Future<void> _save() async {
-    if (_nameController.text.trim().isEmpty) return;
-    final companion = AltersCompanion(
-      systemId: const Value(1),
-      name: Value(_nameController.text.trim()),
-      displayName: Value(_displayNameController.text.trim().isEmpty
-          ? null
-          : _displayNameController.text.trim()),
-      pronouns: Value(_pronounsController.text.trim().isEmpty
-          ? null
-          : _pronounsController.text.trim()),
-      description: Value(_descriptionController.text.trim().isEmpty
-          ? null
-          : _descriptionController.text.trim()),
-      colour: Value(_colourToHex(_selectedColour)),
-      subsystemId: Value(_selectedSubsystemId),
-    );
+    if (_saving || _nameController.text.trim().isEmpty) return;
+    setState(() => _saving = true);
+    try {
+      final companion = AltersCompanion(
+        systemId: const Value(1),
+        name: Value(_nameController.text.trim()),
+        displayName: Value(
+          _displayNameController.text.trim().isEmpty
+              ? null
+              : _displayNameController.text.trim(),
+        ),
+        pronouns: Value(
+          _pronounsController.text.trim().isEmpty
+              ? null
+              : _pronounsController.text.trim(),
+        ),
+        description: Value(
+          _descriptionController.text.trim().isEmpty
+              ? null
+              : _descriptionController.text.trim(),
+        ),
+        colour: Value(_colourToHex(_selectedColour)),
+        subsystemId: Value(_selectedSubsystemId),
+      );
 
-    int alterId;
-    if (widget.alter == null) {
-      alterId = await db.into(db.alters).insert(companion);
-      final globalFields = await (db.select(db.customFields)
-            ..where((cf) => cf.alterId.equals(0)))
-          .get();
-      for (final field in globalFields) {
-        await db.into(db.customFields).insert(CustomFieldsCompanion(
-              alterId: Value(alterId),
-              fieldName: Value(field.fieldName),
-              fieldType: Value(field.fieldType),
-              isPrivate: Value(field.isPrivate),
-            ));
-      }
-    } else {
-      await (db.update(db.alters)
-            ..where((a) => a.alterId.equals(widget.alter!.alterId)))
-          .write(companion);
-      alterId = widget.alter!.alterId;
+      await db.transaction(() async {
+        int alterId;
+        if (widget.alter == null) {
+          alterId = await db.into(db.alters).insert(companion);
+          await CustomFieldService(
+            db,
+          ).createMemberFields(alterId, _templateFields);
+        } else {
+          await (db.update(db.alters)
+                ..where((a) => a.alterId.equals(widget.alter!.alterId)))
+              .write(companion);
+          alterId = widget.alter!.alterId;
+        }
+
+        await (db.delete(
+          db.alterTags,
+        )..where((at) => at.alterId.equals(alterId))).go();
+        for (final tagId in _selectedTagIds) {
+          await db
+              .into(db.alterTags)
+              .insert(
+                AlterTagsCompanion(
+                  alterId: Value(alterId),
+                  tagId: Value(tagId),
+                ),
+              );
+        }
+      });
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is FormatException
+                  ? error.message
+                  : 'Could not save this member. Please try again.',
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-
-    await (db.delete(db.alterTags)
-          ..where((at) => at.alterId.equals(alterId)))
-        .go();
-    for (final tagId in _selectedTagIds) {
-      await db.into(db.alterTags).insert(
-            AlterTagsCompanion(
-                alterId: Value(alterId), tagId: Value(tagId)),
-          );
-    }
-
-    if (mounted) Navigator.pop(context);
   }
 
   Future<void> _togglePin() async {
@@ -2081,13 +2440,24 @@ class AlterModalState extends State<AlterModal> {
 
   Future<void> _pickColour() async {
     const presets = [
-      Color(0xFF9B59B6), Color(0xFF3498DB), Color(0xFF2ECC71),
-      Color(0xFFE74C3C), Color(0xFFF39C12), Color(0xFF1ABC9C),
-      Color(0xFFE91E63), Color(0xFF00BCD4), Color(0xFF8BC34A),
-      Color(0xFFFF5722), Color(0xFF607D8B), Color(0xFFCDDC39),
+      Color(0xFF9B59B6),
+      Color(0xFF3498DB),
+      Color(0xFF2ECC71),
+      Color(0xFFE74C3C),
+      Color(0xFFF39C12),
+      Color(0xFF1ABC9C),
+      Color(0xFFE91E63),
+      Color(0xFF00BCD4),
+      Color(0xFF8BC34A),
+      Color(0xFFFF5722),
+      Color(0xFF607D8B),
+      Color(0xFFCDDC39),
     ];
-    final picked = await showCustomColourPicker(context,
-        currentColour: _selectedColour, presets: presets);
+    final picked = await showCustomColourPicker(
+      context,
+      currentColour: _selectedColour,
+      presets: presets,
+    );
     if (picked != null) setState(() => _selectedColour = picked);
   }
 
@@ -2096,8 +2466,9 @@ class AlterModalState extends State<AlterModal> {
     final a11y = context.watch<AccessibilityService>();
     final isEditing = widget.alter != null;
     return Padding(
-      padding:
-          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -2109,48 +2480,69 @@ class AlterModalState extends State<AlterModal> {
                   child: Text(
                     isEditing ? 'Edit Member' : 'Add Member',
                     style: TextStyle(
-                        color: a11y.primaryText,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800),
+                      color: a11y.primaryText,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 if (!isEditing)
                   TextButton.icon(
-                    onPressed: _applyTemplate,
-                    icon: Icon(Icons.auto_awesome,
-                        color: a11y.primaryColor, size: 16),
-                    label: Text('Use Template',
-                        style: TextStyle(
-                            color: a11y.primaryColor,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700)),
+                    onPressed: _saving ? null : _applyTemplate,
+                    icon: Icon(
+                      Icons.auto_awesome,
+                      color: a11y.primaryColor,
+                      size: 16,
+                    ),
+                    label: Text(
+                      'Use Template',
+                      style: TextStyle(
+                        color: a11y.primaryColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      backgroundColor:
-                          a11y.primaryColor.withValues(alpha: 0.12),
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      backgroundColor: a11y.primaryColor.withValues(
+                        alpha: 0.12,
+                      ),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                 if (isEditing)
                   TextButton.icon(
                     onPressed: () =>
                         showSaveTemplateSheet(context, widget.alter!),
-                    icon: Icon(Icons.bookmark_add_outlined,
-                        color: a11y.primaryColor, size: 16),
-                    label: Text('Save Template',
-                        style: TextStyle(
-                            color: a11y.primaryColor,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700)),
+                    icon: Icon(
+                      Icons.bookmark_add_outlined,
+                      color: a11y.primaryColor,
+                      size: 16,
+                    ),
+                    label: Text(
+                      'Save Template',
+                      style: TextStyle(
+                        color: a11y.primaryColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      backgroundColor:
-                          a11y.primaryColor.withValues(alpha: 0.12),
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      backgroundColor: a11y.primaryColor.withValues(
+                        alpha: 0.12,
+                      ),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
               ],
@@ -2159,59 +2551,72 @@ class AlterModalState extends State<AlterModal> {
             _field(a11y, 'Name *', _nameController, 'Alter name'),
             _field(a11y, 'Display Name', _displayNameController, 'Optional'),
             _field(a11y, 'Pronouns', _pronounsController, 'e.g. they/them'),
-            _field(a11y, 'Description', _descriptionController,
-                'About this alter...',
-                maxLines: 8, markdown: true),
+            _field(
+              a11y,
+              'Description',
+              _descriptionController,
+              'About this alter...',
+              maxLines: 8,
+              markdown: true,
+            ),
             const SizedBox(height: 12),
-              Row(
-                children: [
-                  Text('Colour', style: TextStyle(color: a11y.secondaryText)),
-                  const SizedBox(width: 16),
+            Row(
+              children: [
+                Text('Colour', style: TextStyle(color: a11y.secondaryText)),
+                const SizedBox(width: 16),
+                GestureDetector(
+                  onTap: _pickColour,
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: _selectedColour,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: a11y.primaryColor, width: 2),
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                if (isEditing)
                   GestureDetector(
-                    onTap: _pickColour,
+                    onTap: _togglePin,
                     child: Container(
-                      width: 40,
-                      height: 40,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
-                        color: _selectedColour,
+                        color: a11y.primaryColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: a11y.primaryColor, width: 2),
+                        border: Border.all(
+                          color: a11y.primaryColor.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            widget.alter!.isPinned
+                                ? Icons.push_pin
+                                : Icons.push_pin_outlined,
+                            color: a11y.primaryColor,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            widget.alter!.isPinned ? 'Unpin' : 'Pin',
+                            style: TextStyle(
+                              color: a11y.primaryColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  const Spacer(),
-                  if (isEditing)
-                    GestureDetector(
-                      onTap: _togglePin,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: a11y.primaryColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: a11y.primaryColor.withValues(alpha: 0.3)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              widget.alter!.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-                              color: a11y.primaryColor,
-                              size: 14,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              widget.alter!.isPinned ? 'Unpin' : 'Pin',
-                              style: TextStyle(
-                                  color: a11y.primaryColor,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+              ],
+            ),
             const SizedBox(height: 16),
             if (_subsystems.isNotEmpty) ...[
               Text('Subsystem', style: TextStyle(color: a11y.secondaryText)),
@@ -2228,24 +2633,31 @@ class AlterModalState extends State<AlterModal> {
                   dropdownColor: a11y.cardBackground2,
                   underline: const SizedBox(),
                   style: TextStyle(color: a11y.primaryText),
-                  hint: Text('No subsystem',
-                      style: TextStyle(color: a11y.secondaryText)),
-                      items: [
-                        DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('No subsystem',
-                              style: TextStyle(color: a11y.secondaryText)),
+                  hint: Text(
+                    'No subsystem',
+                    style: TextStyle(color: a11y.secondaryText),
+                  ),
+                  items: [
+                    DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text(
+                        'No subsystem',
+                        style: TextStyle(color: a11y.secondaryText),
+                      ),
+                    ),
+                    ..._subsystems
+                        .fold<List<Subsystem>>([], (acc, s) {
+                          if (!acc.any((e) => e.subsystemId == s.subsystemId))
+                            acc.add(s);
+                          return acc;
+                        })
+                        .map(
+                          (s) => DropdownMenuItem<int?>(
+                            value: s.subsystemId,
+                            child: Text(s.name),
+                          ),
                         ),
-                        ..._subsystems
-                            .fold<List<Subsystem>>([], (acc, s) {
-                              if (!acc.any((e) => e.subsystemId == s.subsystemId)) acc.add(s);
-                              return acc;
-                            })
-                            .map((s) => DropdownMenuItem<int?>(
-                                  value: s.subsystemId,
-                                  child: Text(s.name),
-                                ))
-                      ],
+                  ],
                   onChanged: (v) => setState(() => _selectedSubsystemId = v),
                 ),
               ),
@@ -2272,7 +2684,9 @@ class AlterModalState extends State<AlterModal> {
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: isSelected
                             ? colour.withValues(alpha: 0.3)
@@ -2302,17 +2716,21 @@ class AlterModalState extends State<AlterModal> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed:
-                    _nameController.text.trim().isEmpty ? null : _save,
+                onPressed: _saving || _nameController.text.trim().isEmpty
+                    ? null
+                    : _save,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: a11y.primaryColor,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                child: Text(isEditing ? 'Save Changes' : 'Add Member',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                child: Text(
+                  isEditing ? 'Save Changes' : 'Add Member',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -2322,12 +2740,17 @@ class AlterModalState extends State<AlterModal> {
     );
   }
 
-  Widget _field(AccessibilityService a11y, String label,
-      TextEditingController controller, String hint,
-      {int maxLines = 1, bool markdown = false}) {
+  Widget _field(
+    AccessibilityService a11y,
+    String label,
+    TextEditingController controller,
+    String hint, {
+    int maxLines = 1,
+    bool markdown = false,
+  }) {
     final field = TextField(
       controller: controller,
-      maxLines: maxLines, 
+      maxLines: maxLines,
       textAlignVertical: TextAlignVertical.top,
       onChanged: (_) => setState(() {}),
       style: TextStyle(color: a11y.primaryText),
@@ -2335,8 +2758,7 @@ class AlterModalState extends State<AlterModal> {
         labelText: markdown ? null : label,
         labelStyle: TextStyle(color: a11y.secondaryText),
         hintText: hint,
-        hintStyle:
-            TextStyle(color: a11y.secondaryText.withValues(alpha: 0.6)),
+        hintStyle: TextStyle(color: a11y.secondaryText.withValues(alpha: 0.6)),
         filled: true,
         fillColor: a11y.cardBackground2,
         border: OutlineInputBorder(
@@ -2355,10 +2777,7 @@ class AlterModalState extends State<AlterModal> {
     );
 
     if (!markdown) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: field,
-      );
+      return Padding(padding: const EdgeInsets.only(bottom: 12), child: field);
     }
 
     return Padding(
@@ -2368,9 +2787,10 @@ class AlterModalState extends State<AlterModal> {
         children: [
           Row(
             children: [
-              Text(label,
-                  style:
-                      TextStyle(color: a11y.secondaryText, fontSize: 13)),
+              Text(
+                label,
+                style: TextStyle(color: a11y.secondaryText, fontSize: 13),
+              ),
               const Spacer(),
               UseTemplateButton(
                 controller: controller,
@@ -2378,11 +2798,13 @@ class AlterModalState extends State<AlterModal> {
               ),
               const SizedBox(width: 6),
               GestureDetector(
-                onTap: () => setState(
-                    () => _previewDescription = !_previewDescription),
+                onTap: () =>
+                    setState(() => _previewDescription = !_previewDescription),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: a11y.primaryColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
@@ -2423,30 +2845,33 @@ class AlterModalState extends State<AlterModal> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: controller.text.trim().isEmpty
-                  ? Text('Nothing to preview yet...',
+                  ? Text(
+                      'Nothing to preview yet...',
                       style: TextStyle(
-                          color: a11y.secondaryText,
-                          fontStyle: FontStyle.italic))
-                : LayoutBuilder(
-                    builder: (context, constraints) => SizedBox(
-                      width: constraints.maxWidth,
-                      child: MdRenderer(data: controller.text),
+                        color: a11y.secondaryText,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) => SizedBox(
+                        width: constraints.maxWidth,
+                        child: MdRenderer(data: controller.text),
+                      ),
                     ),
-                  ),
-                )
+            )
           else
-          SizedBox(
-            width: double.infinity,
-            child: Container(
-              height: 200,
-              decoration: BoxDecoration(
-                color: a11y.cardBackground2,
-                borderRadius: BorderRadius.circular(12),
+            SizedBox(
+              width: double.infinity,
+              child: Container(
+                height: 200,
+                decoration: BoxDecoration(
+                  color: a11y.cardBackground2,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: field,
               ),
-              clipBehavior: Clip.antiAlias,
-              child: field,
             ),
-          ),
         ],
       ),
     );

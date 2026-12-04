@@ -45,7 +45,9 @@ class _AnalyticsPageState extends State<AnalyticsPage>
               labelColor: a11y.primaryColor,
               unselectedLabelColor: a11y.secondaryText,
               labelStyle: const TextStyle(
-                  fontWeight: FontWeight.w700, fontSize: 13),
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
               tabs: const [
                 Tab(text: 'FRONTING'),
                 Tab(text: 'MOOD & ENERGY'),
@@ -55,10 +57,7 @@ class _AnalyticsPageState extends State<AnalyticsPage>
           Expanded(
             child: TabBarView(
               controller: _tabController,
-              children: const [
-                _FrontingTab(),
-                _MoodEnergyTab(),
-              ],
+              children: const [_FrontingTab(), _MoodEnergyTab()],
             ),
           ),
         ],
@@ -82,10 +81,11 @@ class _FrontingTabState extends State<_FrontingTab>
   bool get wantKeepAlive => true;
 
   Future<List<_AlterStat>> _getFrontingStats() async {
-    final entries = await (db.select(db.frontEntries)
-          ..where((f) => f.systemId.equals(1))
-          ..where((f) => f.endTime.isNotNull()))
-        .get();
+    final entries =
+        await (db.select(db.frontEntries)
+              ..where((f) => f.systemId.equals(1))
+              ..where((f) => f.endTime.isNotNull()))
+            .get();
 
     final Map<int, Duration> totals = {};
     final Map<int, int> counts = {};
@@ -99,15 +99,17 @@ class _FrontingTabState extends State<_FrontingTab>
 
     final stats = <_AlterStat>[];
     for (final alterId in totals.keys) {
-      final alter = await (db.select(db.alters)
-            ..where((a) => a.alterId.equals(alterId)))
-          .getSingleOrNull();
+      final alter = await (db.select(
+        db.alters,
+      )..where((a) => a.alterId.equals(alterId))).getSingleOrNull();
       if (alter != null) {
-        stats.add(_AlterStat(
-          alter: alter,
-          totalDuration: totals[alterId]!,
-          frontCount: counts[alterId]!,
-        ));
+        stats.add(
+          _AlterStat(
+            alter: alter,
+            totalDuration: totals[alterId]!,
+            frontCount: counts[alterId]!,
+          ),
+        );
       }
     }
     stats.sort((a, b) => b.totalDuration.compareTo(a.totalDuration));
@@ -117,9 +119,9 @@ class _FrontingTabState extends State<_FrontingTab>
   Future<Map<String, int>> _getDailyFronting() async {
     final now = DateTime.now();
     final weekAgo = now.subtract(const Duration(days: 7));
-    final entries = await (db.select(db.frontEntries)
-          ..where((f) => f.systemId.equals(1)))
-        .get();
+    final entries = await (db.select(
+      db.frontEntries,
+    )..where((f) => f.systemId.equals(1))).get();
 
     final Map<String, int> daily = {};
     for (int i = 0; i < 7; i++) {
@@ -136,9 +138,9 @@ class _FrontingTabState extends State<_FrontingTab>
   }
 
   Future<List<int>> _getPeakHours() async {
-    final entries = await (db.select(db.frontEntries)
-          ..where((f) => f.systemId.equals(1)))
-        .get();
+    final entries = await (db.select(
+      db.frontEntries,
+    )..where((f) => f.systemId.equals(1))).get();
     final counts = List<int>.filled(24, 0);
     for (final entry in entries) {
       counts[entry.startTime.hour]++;
@@ -147,9 +149,9 @@ class _FrontingTabState extends State<_FrontingTab>
   }
 
   Future<List<int>> _getDayOfWeek() async {
-    final entries = await (db.select(db.frontEntries)
-          ..where((f) => f.systemId.equals(1)))
-        .get();
+    final entries = await (db.select(
+      db.frontEntries,
+    )..where((f) => f.systemId.equals(1))).get();
     final counts = List<int>.filled(7, 0);
     for (final entry in entries) {
       counts[entry.startTime.weekday - 1]++;
@@ -187,7 +189,8 @@ class _FrontingTabState extends State<_FrontingTab>
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
               return Center(
-                  child: CircularProgressIndicator(color: a11y.primaryColor));
+                child: CircularProgressIndicator(color: a11y.primaryColor),
+              );
             }
             final stats = snapshot.data!;
             if (stats.isEmpty) return _emptyCard('No fronting data yet.', a11y);
@@ -221,8 +224,9 @@ class _FrontingTabState extends State<_FrontingTab>
                           CircleAvatar(
                             radius: 14,
                             backgroundColor: colour,
-                            backgroundImage:
-                                avatarImg is FileImage ? avatarImg : null,
+                            backgroundImage: avatarImg is FileImage
+                                ? avatarImg
+                                : null,
                             child: avatarImg is NetworkImage
                                 ? ClipOval(
                                     child: Image(
@@ -235,30 +239,38 @@ class _FrontingTabState extends State<_FrontingTab>
                                     ),
                                   )
                                 : avatarImg == null
-                                    ? Text(
-                                        stat.alter.name[0].toUpperCase(),
-                                        style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w800))
-                                    : null,
+                                ? Text(
+                                    stat.alter.name[0].toUpperCase(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  )
+                                : null,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               stat.alter.displayName ?? stat.alter.name,
                               style: TextStyle(
-                                  color: a11y.primaryText,
-                                  fontWeight: FontWeight.w700),
+                                color: a11y.primaryText,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                          Text(_formatDuration(stat.totalDuration),
-                              style: TextStyle(
-                                  color: a11y.secondaryText, fontSize: 12)),
+                          Text(
+                            _formatDuration(stat.totalDuration),
+                            style: TextStyle(
+                              color: a11y.secondaryText,
+                              fontSize: 12,
+                            ),
+                          ),
                           const SizedBox(width: 8),
-                          Text('${stat.frontCount}x',
-                              style:
-                                  TextStyle(color: colour, fontSize: 12)),
+                          Text(
+                            '${stat.frontCount}x',
+                            style: TextStyle(color: colour, fontSize: 12),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -305,9 +317,13 @@ class _FrontingTabState extends State<_FrontingTab>
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('${e.value}',
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 11)),
+                      Text(
+                        '${e.value}',
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 11,
+                        ),
+                      ),
                       const SizedBox(height: 4),
                       Container(
                         width: 28,
@@ -320,9 +336,13 @@ class _FrontingTabState extends State<_FrontingTab>
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(e.key,
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 10)),
+                      Text(
+                        e.key,
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 10,
+                        ),
+                      ),
                     ],
                   );
                 }).toList(),
@@ -354,21 +374,19 @@ class _FrontingTabState extends State<_FrontingTab>
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: List.generate(24, (h) {
-                      final ratio =
-                          maxCount > 0 ? counts[h] / maxCount : 0.0;
+                      final ratio = maxCount > 0 ? counts[h] / maxCount : 0.0;
                       return Expanded(
                         child: Padding(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 1),
+                          padding: const EdgeInsets.symmetric(horizontal: 1),
                           child: Container(
                             height: 48 * ratio + 2,
                             decoration: BoxDecoration(
                               color: counts[h] > 0
                                   ? Color.lerp(
-                                      a11y.primaryColor
-                                          .withValues(alpha: 0.3),
+                                      a11y.primaryColor.withValues(alpha: 0.3),
                                       a11y.primaryColor,
-                                      ratio)
+                                      ratio,
+                                    )
                                   : a11y.cardBackground2,
                               borderRadius: BorderRadius.circular(2),
                             ),
@@ -381,21 +399,41 @@ class _FrontingTabState extends State<_FrontingTab>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('12am',
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 10)),
-                      Text('6am',
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 10)),
-                      Text('12pm',
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 10)),
-                      Text('6pm',
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 10)),
-                      Text('11pm',
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 10)),
+                      Text(
+                        '12am',
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 10,
+                        ),
+                      ),
+                      Text(
+                        '6am',
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 10,
+                        ),
+                      ),
+                      Text(
+                        '12pm',
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 10,
+                        ),
+                      ),
+                      Text(
+                        '6pm',
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 10,
+                        ),
+                      ),
+                      Text(
+                        '11pm',
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 10,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -425,14 +463,17 @@ class _FrontingTabState extends State<_FrontingTab>
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: List.generate(7, (i) {
-                  final ratio =
-                      maxCount > 0 ? counts[i] / maxCount : 0.0;
+                  final ratio = maxCount > 0 ? counts[i] / maxCount : 0.0;
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('${counts[i]}',
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 11)),
+                      Text(
+                        '${counts[i]}',
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 11,
+                        ),
+                      ),
                       const SizedBox(height: 4),
                       Container(
                         width: 32,
@@ -445,9 +486,13 @@ class _FrontingTabState extends State<_FrontingTab>
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(days[i],
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 10)),
+                      Text(
+                        days[i],
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 10,
+                        ),
+                      ),
                     ],
                   );
                 }),
@@ -474,16 +519,25 @@ class _FrontingTabState extends State<_FrontingTab>
             return Row(
               children: [
                 _statCard(
-                    'Members',
-                    '${alters.where((a) => !a.isArchived).length}',
-                    Icons.people_outlined,
-                    a11y),
+                  'Members',
+                  '${alters.where((a) => !a.isArchived).length}',
+                  Icons.people_outlined,
+                  a11y,
+                ),
                 const SizedBox(width: 8),
-                _statCard('Front Logs', '${fronts.length}',
-                    Icons.swap_horiz_outlined, a11y),
+                _statCard(
+                  'Front Logs',
+                  '${fronts.length}',
+                  Icons.swap_horiz_outlined,
+                  a11y,
+                ),
                 const SizedBox(width: 8),
-                _statCard('Journal Entries', '${journals.length}',
-                    Icons.book_outlined, a11y),
+                _statCard(
+                  'Journal Entries',
+                  '${journals.length}',
+                  Icons.book_outlined,
+                  a11y,
+                ),
               ],
             );
           },
@@ -494,51 +548,61 @@ class _FrontingTabState extends State<_FrontingTab>
     );
   }
 
-  Widget _sectionTitle(String title, AccessibilityService a11y) => Text(title,
-      style: TextStyle(
-          color: a11y.primaryColor,
-          fontWeight: FontWeight.w800,
-          fontSize: 13,
-          letterSpacing: 1.2));
+  Widget _sectionTitle(String title, AccessibilityService a11y) => Text(
+    title,
+    style: TextStyle(
+      color: a11y.primaryColor,
+      fontWeight: FontWeight.w800,
+      fontSize: 13,
+      letterSpacing: 1.2,
+    ),
+  );
 
   Widget _emptyCard(String message, AccessibilityService a11y) => Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: a11y.cardBackground,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Center(
-            child: Text(message,
-                style: TextStyle(color: a11y.secondaryText))),
-      );
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: a11y.cardBackground,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Center(
+      child: Text(message, style: TextStyle(color: a11y.secondaryText)),
+    ),
+  );
 
   Widget _statCard(
-          String label, String value, IconData icon, AccessibilityService a11y) =>
-      Expanded(
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: a11y.cardBackground,
-            borderRadius: BorderRadius.circular(16),
+    String label,
+    String value,
+    IconData icon,
+    AccessibilityService a11y,
+  ) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: a11y.cardBackground,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: a11y.primaryColor, size: 20),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: TextStyle(
+              color: a11y.primaryText,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-          child: Column(
-            children: [
-              Icon(icon, color: a11y.primaryColor, size: 20),
-              const SizedBox(height: 8),
-              Text(value,
-                  style: TextStyle(
-                      color: a11y.primaryText,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text(label,
-                  textAlign: TextAlign.center,
-                  style:
-                      TextStyle(color: a11y.secondaryText, fontSize: 11)),
-            ],
+          const SizedBox(height: 4),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: a11y.secondaryText, fontSize: 11),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 // ── Mood & Energy Tab ──────────────────────────────────────────────────────
@@ -558,9 +622,9 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
   bool _show30Days = false;
 
   Future<List<_AlterMoodStat>> _getAlterAverages() async {
-    final entries = await (db.select(db.frontEntries)
-          ..where((f) => f.systemId.equals(1)))
-        .get();
+    final entries = await (db.select(
+      db.frontEntries,
+    )..where((f) => f.systemId.equals(1))).get();
 
     final Map<int, List<int>> moods = {};
     final Map<int, List<int>> energies = {};
@@ -578,24 +642,28 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
     final allIds = {...moods.keys, ...energies.keys};
 
     for (final alterId in allIds) {
-      final alter = await (db.select(db.alters)
-            ..where((a) => a.alterId.equals(alterId)))
-          .getSingleOrNull();
+      final alter = await (db.select(
+        db.alters,
+      )..where((a) => a.alterId.equals(alterId))).getSingleOrNull();
       if (alter == null) continue;
 
       final mList = moods[alterId] ?? [];
       final eList = energies[alterId] ?? [];
-      final avgMood =
-          mList.isEmpty ? null : mList.reduce((a, b) => a + b) / mList.length;
-      final avgEnergy =
-          eList.isEmpty ? null : eList.reduce((a, b) => a + b) / eList.length;
+      final avgMood = mList.isEmpty
+          ? null
+          : mList.reduce((a, b) => a + b) / mList.length;
+      final avgEnergy = eList.isEmpty
+          ? null
+          : eList.reduce((a, b) => a + b) / eList.length;
 
-      result.add(_AlterMoodStat(
-        alter: alter,
-        avgMood: avgMood,
-        avgEnergy: avgEnergy,
-        sampleCount: (mList.length + eList.length) ~/ 2,
-      ));
+      result.add(
+        _AlterMoodStat(
+          alter: alter,
+          avgMood: avgMood,
+          avgEnergy: avgEnergy,
+          sampleCount: (mList.length + eList.length) ~/ 2,
+        ),
+      );
     }
 
     result.sort((a, b) {
@@ -611,9 +679,9 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
     final now = DateTime.now();
     final cutoff = now.subtract(Duration(days: days));
 
-    final entries = await (db.select(db.frontEntries)
-          ..where((f) => f.systemId.equals(1)))
-        .get();
+    final entries = await (db.select(
+      db.frontEntries,
+    )..where((f) => f.systemId.equals(1))).get();
 
     final Map<String, List<int>> moodsByDay = {};
     final Map<String, List<int>> energiesByDay = {};
@@ -635,15 +703,17 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
       final key = '${day.month}/${day.day}';
       final mList = moodsByDay[key] ?? [];
       final eList = energiesByDay[key] ?? [];
-      result.add(_DayTrend(
-        label: key,
-        avgMood: mList.isEmpty
-            ? null
-            : mList.reduce((a, b) => a + b) / mList.length,
-        avgEnergy: eList.isEmpty
-            ? null
-            : eList.reduce((a, b) => a + b) / eList.length,
-      ));
+      result.add(
+        _DayTrend(
+          label: key,
+          avgMood: mList.isEmpty
+              ? null
+              : mList.reduce((a, b) => a + b) / mList.length,
+          avgEnergy: eList.isEmpty
+              ? null
+              : eList.reduce((a, b) => a + b) / eList.length,
+        ),
+      );
     }
     return result;
   }
@@ -667,12 +737,15 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
       children: [
         Row(
           children: [
-            Text('TREND',
-                style: TextStyle(
-                    color: a11y.primaryColor,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                    letterSpacing: 1.2)),
+            Text(
+              'TREND',
+              style: TextStyle(
+                color: a11y.primaryColor,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+                letterSpacing: 1.2,
+              ),
+            ),
             const Spacer(),
             _ToggleChip(
               label: '7 days',
@@ -697,16 +770,19 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
               return Center(
-                  child: CircularProgressIndicator(color: a11y.primaryColor));
+                child: CircularProgressIndicator(color: a11y.primaryColor),
+              );
             }
             final trends = snapshot.data!;
-            final hasAnyData =
-                trends.any((t) => t.avgMood != null || t.avgEnergy != null);
+            final hasAnyData = trends.any(
+              (t) => t.avgMood != null || t.avgEnergy != null,
+            );
 
             if (!hasAnyData) {
               return _emptyCard(
-                  'No mood/energy data yet.\nLog some fronts with mood & energy first!',
-                  a11y);
+                'No mood/energy data yet.\nLog some fronts with mood & energy first!',
+                a11y,
+              );
             }
 
             return Container(
@@ -722,15 +798,23 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                     children: [
                       _LegendDot(color: a11y.primaryColor),
                       const SizedBox(width: 4),
-                      Text('Mood',
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 11)),
+                      Text(
+                        'Mood',
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 11,
+                        ),
+                      ),
                       const SizedBox(width: 16),
                       const _LegendDot(color: Color(0xFF3498DB)),
                       const SizedBox(width: 4),
-                      Text('Energy',
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 11)),
+                      Text(
+                        'Energy',
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 11,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -739,15 +823,15 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: trends.map((t) {
-                        final mRatio =
-                            t.avgMood != null ? (t.avgMood! - 1) / 4 : null;
+                        final mRatio = t.avgMood != null
+                            ? (t.avgMood! - 1) / 4
+                            : null;
                         final eRatio = t.avgEnergy != null
                             ? (t.avgEnergy! - 1) / 4
                             : null;
                         return Expanded(
                           child: Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 1),
+                            padding: const EdgeInsets.symmetric(horizontal: 1),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
@@ -761,8 +845,9 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                                         height: 60 * mRatio + 4,
                                         decoration: BoxDecoration(
                                           color: a11y.primaryColor,
-                                          borderRadius:
-                                              BorderRadius.circular(2),
+                                          borderRadius: BorderRadius.circular(
+                                            2,
+                                          ),
                                         ),
                                       ),
                                     if (mRatio != null && eRatio != null)
@@ -773,8 +858,9 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                                         height: 60 * eRatio + 4,
                                         decoration: BoxDecoration(
                                           color: const Color(0xFF3498DB),
-                                          borderRadius:
-                                              BorderRadius.circular(2),
+                                          borderRadius: BorderRadius.circular(
+                                            2,
+                                          ),
                                         ),
                                       ),
                                     if (mRatio == null && eRatio == null)
@@ -783,8 +869,9 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                                         height: 4,
                                         decoration: BoxDecoration(
                                           color: a11y.cardBackground2,
-                                          borderRadius:
-                                              BorderRadius.circular(2),
+                                          borderRadius: BorderRadius.circular(
+                                            2,
+                                          ),
                                         ),
                                       ),
                                   ],
@@ -800,12 +887,20 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(trends.first.label,
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 10)),
-                      Text(trends.last.label,
-                          style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 10)),
+                      Text(
+                        trends.first.label,
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 10,
+                        ),
+                      ),
+                      Text(
+                        trends.last.label,
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 10,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -816,12 +911,15 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
 
         const SizedBox(height: 24),
 
-        Text('PER ALTER',
-            style: TextStyle(
-                color: a11y.primaryColor,
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
-                letterSpacing: 1.2)),
+        Text(
+          'PER ALTER',
+          style: TextStyle(
+            color: a11y.primaryColor,
+            fontWeight: FontWeight.w800,
+            fontSize: 13,
+            letterSpacing: 1.2,
+          ),
+        ),
         const SizedBox(height: 8),
 
         FutureBuilder<List<_AlterMoodStat>>(
@@ -829,13 +927,15 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
               return Center(
-                  child: CircularProgressIndicator(color: a11y.primaryColor));
+                child: CircularProgressIndicator(color: a11y.primaryColor),
+              );
             }
             final stats = snapshot.data!;
             if (stats.isEmpty) {
               return _emptyCard(
-                  'No mood/energy data yet.\nLog some fronts with mood & energy first!',
-                  a11y);
+                'No mood/energy data yet.\nLog some fronts with mood & energy first!',
+                a11y,
+              );
             }
 
             return Column(
@@ -849,8 +949,9 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                     stat.alter.avatarUrl!.isNotEmpty) {
                   avatarImg = NetworkImage(stat.alter.avatarUrl!);
                 }
-                final moodRatio =
-                    stat.avgMood != null ? (stat.avgMood! - 1) / 4 : 0.0;
+                final moodRatio = stat.avgMood != null
+                    ? (stat.avgMood! - 1) / 4
+                    : 0.0;
                 final energyRatio = stat.avgEnergy != null
                     ? (stat.avgEnergy! - 1) / 4
                     : 0.0;
@@ -867,8 +968,9 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                       CircleAvatar(
                         radius: 18,
                         backgroundColor: colour,
-                        backgroundImage:
-                            avatarImg is FileImage ? avatarImg : null,
+                        backgroundImage: avatarImg is FileImage
+                            ? avatarImg
+                            : null,
                         child: avatarImg is NetworkImage
                             ? ClipOval(
                                 child: Image(
@@ -881,13 +983,15 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                                 ),
                               )
                             : avatarImg == null
-                                ? Text(
-                                    stat.alter.name[0].toUpperCase(),
-                                    style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800))
-                                : null,
+                            ? Text(
+                                stat.alter.name[0].toUpperCase(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              )
+                            : null,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -897,15 +1001,18 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                             Text(
                               stat.alter.displayName ?? stat.alter.name,
                               style: TextStyle(
-                                  color: a11y.primaryText,
-                                  fontWeight: FontWeight.w700),
+                                color: a11y.primaryText,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                             const SizedBox(height: 8),
                             if (stat.avgMood != null) ...[
                               Row(
                                 children: [
-                                  const Text('😊',
-                                      style: TextStyle(fontSize: 11)),
+                                  const Text(
+                                    '😊',
+                                    style: TextStyle(fontSize: 11),
+                                  ),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: ClipRRect(
@@ -915,7 +1022,8 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                                         backgroundColor: a11y.cardBackground2,
                                         valueColor:
                                             AlwaysStoppedAnimation<Color>(
-                                                a11y.primaryColor),
+                                              a11y.primaryColor,
+                                            ),
                                         minHeight: 5,
                                       ),
                                     ),
@@ -924,9 +1032,10 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                                   Text(
                                     stat.avgMood!.toStringAsFixed(1),
                                     style: TextStyle(
-                                        color: a11y.primaryColor,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700),
+                                      color: a11y.primaryColor,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -935,8 +1044,10 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                             if (stat.avgEnergy != null) ...[
                               Row(
                                 children: [
-                                  const Text('⚡',
-                                      style: TextStyle(fontSize: 11)),
+                                  const Text(
+                                    '⚡',
+                                    style: TextStyle(fontSize: 11),
+                                  ),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: ClipRRect(
@@ -946,7 +1057,8 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                                         backgroundColor: a11y.cardBackground2,
                                         valueColor:
                                             AlwaysStoppedAnimation<Color>(
-                                                const Color(0xFF3498DB)),
+                                              const Color(0xFF3498DB),
+                                            ),
                                         minHeight: 5,
                                       ),
                                     ),
@@ -955,9 +1067,10 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                                   Text(
                                     stat.avgEnergy!.toStringAsFixed(1),
                                     style: const TextStyle(
-                                        color: Color(0xFF3498DB),
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700),
+                                      color: Color(0xFF3498DB),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -970,7 +1083,9 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
                         child: Text(
                           '${stat.sampleCount}x',
                           style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 11),
+                            color: a11y.secondaryText,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                     ],
@@ -987,16 +1102,19 @@ class _MoodEnergyTabState extends State<_MoodEnergyTab>
   }
 
   Widget _emptyCard(String message, AccessibilityService a11y) => Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: a11y.cardBackground,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Center(
-            child: Text(message,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: a11y.secondaryText))),
-      );
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: a11y.cardBackground,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Center(
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: a11y.secondaryText),
+      ),
+    ),
+  );
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -1006,11 +1124,12 @@ class _ToggleChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final AccessibilityService a11y;
-  const _ToggleChip(
-      {required this.label,
-      required this.selected,
-      required this.onTap,
-      required this.a11y});
+  const _ToggleChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    required this.a11y,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1022,12 +1141,14 @@ class _ToggleChip extends StatelessWidget {
           color: selected ? a11y.primaryColor : a11y.cardBackground,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Text(label,
-            style: TextStyle(
-                color: selected ? Colors.white : a11y.secondaryText,
-                fontSize: 12,
-                fontWeight:
-                    selected ? FontWeight.w700 : FontWeight.w400)),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.white : a11y.secondaryText,
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+          ),
+        ),
       ),
     );
   }
@@ -1039,10 +1160,10 @@ class _LegendDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 8,
-        height: 8,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      );
+    width: 8,
+    height: 8,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
 }
 
 // ── Data classes ───────────────────────────────────────────────────────────
@@ -1051,10 +1172,11 @@ class _AlterStat {
   final Alter alter;
   final Duration totalDuration;
   final int frontCount;
-  _AlterStat(
-      {required this.alter,
-      required this.totalDuration,
-      required this.frontCount});
+  _AlterStat({
+    required this.alter,
+    required this.totalDuration,
+    required this.frontCount,
+  });
 }
 
 class _AlterMoodStat {
@@ -1062,17 +1184,21 @@ class _AlterMoodStat {
   final double? avgMood;
   final double? avgEnergy;
   final int sampleCount;
-  _AlterMoodStat(
-      {required this.alter,
-      required this.avgMood,
-      required this.avgEnergy,
-      required this.sampleCount});
+  _AlterMoodStat({
+    required this.alter,
+    required this.avgMood,
+    required this.avgEnergy,
+    required this.sampleCount,
+  });
 }
 
 class _DayTrend {
   final String label;
   final double? avgMood;
   final double? avgEnergy;
-  _DayTrend(
-      {required this.label, required this.avgMood, required this.avgEnergy});
+  _DayTrend({
+    required this.label,
+    required this.avgMood,
+    required this.avgEnergy,
+  });
 }

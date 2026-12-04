@@ -1,530 +1,403 @@
+import 'data_operation_lock.dart';
+import 'scheduled_backup_service.dart';
 import 'dart:convert';
 import 'dart:io';
-import 'package:drift/drift.dart' show Value, Expression;
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/painting.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
-import '../database/database.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../main.dart';
-
-const _backupVersion = 1;
+import 'accessibility_service.dart';
+import 'backup_codec.dart';
+import 'backup_reader.dart';
+import 'data_maintenance.dart';
+import 'data_snapshot.dart';
+import 'encryption.dart';
+import 'fronting_notification_service.dart';
+import 'page_names_service.dart';
+import 'pin_service.dart';
 
 class BackupService {
-  static BackupService? _instance;
-  static BackupService get instance => _instance ??= BackupService._();
+  static final instance = BackupService._();
   BackupService._();
 
-  // ── Export ───────────────────────────────────────────────────────────────
+  Future<DataSnapshot> _snapshot() async {
+    final prefs = await SharedPreferences.getInstance();
+    return DataSnapshot(
+      db,
+      EncryptionService.instance,
+      await getApplicationDocumentsDirectory(),
+      preferencePaths: {
+        for (final key in ['sys_avatar_path', 'sys_banner_path'])
+          if (prefs.getString(key) != null) prefs.getString(key)!,
+      },
+    );
+  }
 
-  Future<BackupResult> exportBackup() async {
+  Future<Map<String, dynamic>> _preferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    return {
+      for (final key in DataSnapshot.preferenceTypes.keys)
+        if (prefs.containsKey(key)) key: prefs.get(key),
+    };
+  }
+
+  Future<({File file, bool recoveryArchive})> _saveSafetyCopy(
+    String password,
+  ) async {
+    final snapshot = await _snapshot();
+    final preferences = await _preferences();
+    Map<String, dynamic> payload;
+    var recoveryArchive = false;
     try {
-      // System
-      final system = await db.select(db.systemTable).getSingleOrNull();
+      payload = await snapshot.capture(preferences);
+      await snapshot.validate(payload);
+    } on FormatException catch (error) {
+      payload = await snapshot.capture(
+        preferences,
+        recoveryReason: error.message,
+      );
+      recoveryArchive = true;
+    }
+    final bytes = await BackupCodec.encode(payload, password);
+    final dir = Directory(p.join(snapshot.documents.path, 'hivemind_backups'));
+    final type = await FileSystemEntity.type(dir.path, followLinks: false);
+    if (type != FileSystemEntityType.notFound &&
+        type != FileSystemEntityType.directory) {
+      throw const FormatException('Backup folder is not a regular directory.');
+    }
+    await dir.create(recursive: true);
+    final file = File(
+      p.join(
+        dir.path,
+        'before_restore_${DateTime.now().microsecondsSinceEpoch}.hivemind',
+      ),
+    );
+    final pending = File('${file.path}.pending');
+    try {
+      await pending.writeAsBytes(bytes, flush: true);
+      await pending.rename(file.path);
+    } finally {
+      if (await pending.exists()) await pending.delete();
+    }
+    return (file: file, recoveryArchive: recoveryArchive);
+  }
 
-      // Subsystems
-      final subsystems = await db.select(db.subsystems).get();
+  Future<BackupResult> exportBackup(String password) =>
+      DataOperationLock.run(() => _exportBackup(password));
 
-      // Alters
-      final alters = await db.select(db.alters).get();
-
-      // Tags
-      final tags = await db.select(db.tags).get();
-
-      // AlterTags
-      final alterTags = await db.select(db.alterTags).get();
-
-      // FrontEntries
-      final frontEntries = await db.select(db.frontEntries).get();
-
-      // JournalEntries
-      final journals = await db.select(db.journalEntries).get();
-
-      // CustomFields
-      final customFields = await db.select(db.customFields).get();
-
-      final backup = {
-        'backup_version': _backupVersion,
-        'exported_at': DateTime.now().toIso8601String(),
-        'app': 'multiplicity',
-        'encryption_warning':
-            'Journal entries in this backup are encrypted. '
-            'They can only be decrypted on a device that has the same '
-            'encryption key. If you are restoring to a new device, '
-            'journal content will be unreadable without transferring '
-            'your encryption key manually.',
-        'system': system == null
-            ? null
-            : {
-                'system_id': system.systemId,
-                'name': system.name,
-                'description': system.description,
-                'created_at': system.createdAt.toIso8601String(),
-                'updated_at': system.updatedAt.toIso8601String(),
-              },
-        'subsystems': subsystems
-            .map((s) => {
-                  'subsystem_id': s.subsystemId,
-                  'system_id': s.systemId,
-                  'name': s.name,
-                  'description': s.description,
-                  'colour': s.colour,
-                  'created_at': s.createdAt.toIso8601String(),
-                  'updated_at': s.updatedAt.toIso8601String(),
-                })
-            .toList(),
-        'alters': await Future.wait(alters.map((a) async {
-          String? avatarB64;
-          String? bannerB64;
-
-          if (a.avatarPath != null) {
-            final f = File(a.avatarPath!);
-            if (await f.exists()) avatarB64 = base64Encode(await f.readAsBytes());
-          }
-          if (a.bannerPath != null) {
-            final f = File(a.bannerPath!);
-            if (await f.exists()) bannerB64 = base64Encode(await f.readAsBytes());
-          }
-
-          return {
-            'alter_id': a.alterId,
-            'system_id': a.systemId,
-            'subsystem_id': a.subsystemId,
-            'name': a.name,
-            'display_name': a.displayName,
-            'pronouns': a.pronouns,
-            'description': a.description,
-            'avatar_url': a.avatarUrl,
-            'colour': a.colour,
-            'is_archived': a.isArchived,
-            'is_pinned': a.isPinned,
-            'created_at': a.createdAt.toIso8601String(),
-            'updated_at': a.updatedAt.toIso8601String(),
-            'avatar_data': avatarB64,
-            'banner_data': bannerB64,
-          };
-        })),
-        'tags': tags
-            .map((t) => {
-                  'tag_id': t.tagId,
-                  'system_id': t.systemId,
-                  'name': t.name,
-                  'colour': t.colour,
-                })
-            .toList(),
-        'alter_tags': alterTags
-            .map((at) => {
-                  'alter_id': at.alterId,
-                  'tag_id': at.tagId,
-                })
-            .toList(),
-        'front_entries': frontEntries
-            .map((f) => {
-                  'entry_id': f.entryId,
-                  'system_id': f.systemId,
-                  'alter_id': f.alterId,
-                  'start_time': f.startTime.toIso8601String(),
-                  'end_time': f.endTime?.toIso8601String(),
-                  'is_main_fronter': f.isMainFronter,
-                  'status': f.status,
-                  'notes': f.notes,
-                })
-            .toList(),
-        'journal_entries': journals
-            .map((j) => {
-                  'journal_id': j.journalId,
-                  'system_id': j.systemId,
-                  'alter_id': j.alterId,
-                  'title': j.title,
-                  'content': base64Encode(j.content),
-                  'content_iv': j.contentIv != null
-                      ? base64Encode(j.contentIv!)
-                      : null,
-                  'is_private': j.isPrivate,
-                  'is_system_journal': j.isSystemJournal,
-                  'content_warning': j.contentWarning,
-                  'created_at': j.createdAt.toIso8601String(),
-                  'updated_at': j.updatedAt.toIso8601String(),
-                })
-            .toList(),
-        'custom_fields': customFields
-            .map((cf) => {
-                  'field_id': cf.fieldId,
-                  'alter_id': cf.alterId,
-                  'field_name': cf.fieldName,
-                  'field_value': cf.fieldValue,
-                  'field_type': cf.fieldType,
-                  'is_private': cf.isPrivate,
-                })
-            .toList(),
-      };
-
-      final jsonString =
-          const JsonEncoder.withIndent('  ').convert(backup);
-      final fileName =
-          'multiplicity_backup_${DateTime.now().millisecondsSinceEpoch}.json';
-
-      // ── Save to Downloads (Android) or Documents (iOS) ──────────────
-      Directory? saveDir;
-      if (Platform.isAndroid) {
-        saveDir = Directory('/storage/emulated/0/Download');
-        if (!await saveDir.exists()) {
-          saveDir = await getApplicationDocumentsDirectory();
-        }
-      } else {
-        saveDir = await getApplicationDocumentsDirectory();
+  Future<BackupResult> _exportBackup(String password) async {
+    final state = DataMaintenance.instance;
+    state.begin();
+    try {
+      final snapshot = await _snapshot();
+      final payload = await snapshot.capture(await _preferences());
+      await snapshot.validate(payload);
+      final bytes = await BackupCodec.encode(payload, password);
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save encrypted backup',
+        fileName:
+            'hivemind_backup_${DateTime.now().millisecondsSinceEpoch}.hivemind',
+        type: FileType.custom,
+        allowedExtensions: ['hivemind'],
+        bytes: bytes,
+      );
+      if (path == null) {
+        return BackupResult(success: false, message: 'Export cancelled.');
       }
-
-      final file = File(p.join(saveDir.path, fileName));
-      await file.writeAsString(jsonString, encoding: utf8);
-
-      final memberCount = alters.length;
-      final journalCount = journals.length;
+      if (!Platform.isAndroid && !Platform.isIOS) {
+        final file = File(path);
+        final staging = await file.parent.createTemp('.hivemind_export_');
+        try {
+          final complete = File(p.join(staging.path, 'backup.hivemind'));
+          await complete.writeAsBytes(bytes, flush: true);
+          await complete.rename(path);
+        } finally {
+          await staging.delete(recursive: true);
+        }
+      }
       return BackupResult(
         success: true,
-        message:
-            'Backup saved to ${Platform.isAndroid ? 'Downloads' : 'Documents'}'
-            '$memberCount members, $journalCount journal entries.\n\nFile: $fileName',
-        savedPath: file.path,
+        message: 'Encrypted backup saved. Keep its password separately.\n$path',
+        savedPath: path,
       );
-    } catch (e) {
+    } catch (error) {
       return BackupResult(
         success: false,
-        message: 'Export failed: ${e.toString()}',
+        message: _error(error, 'Export failed.'),
       );
+    } finally {
+      state.finish();
     }
   }
 
-  // ── Import ───────────────────────────────────────────────────────────────
-
-  Future<BackupResult> importBackup() async {
-  try {
+  Future<Uint8List?> pickBackup() async {
     final picked = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['json', 'gz'], // ← added gz
+      allowedExtensions: ['hivemind', 'json', 'gz'],
+      withReadStream: true,
       withData: false,
     );
-
-    if (picked == null || picked.files.isEmpty) {
-      return BackupResult(success: false, message: 'No file selected.');
+    if (picked == null) return null;
+    final file = picked.files.single;
+    if (file.size > BackupCodec.maxBytes) {
+      throw const FormatException('Backup exceeds the 128 MB limit.');
     }
+    final source = file.path != null
+        ? File(file.path!).openRead()
+        : file.readStream ??
+              (file.bytes == null
+                  ? null
+                  : Stream<List<int>>.value(file.bytes!));
+    if (source == null) throw const FormatException('Unable to read backup.');
+    return BackupReader.read(
+      source,
+      compressed: file.name.toLowerCase().endsWith('.gz'),
+    );
+  }
 
-    final pickedFile = picked.files.single;
-    final isGzip = pickedFile.name.toLowerCase().endsWith('.gz');
-    String jsonString;
+  bool isLegacy(Uint8List bytes) {
+    if (bytes.length > BackupCodec.maxBytes) {
+      throw const FormatException('Backup exceeds the 128 MB limit.');
+    }
+    final json = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+    return (json['backup_version'] ?? 1) == 1;
+  }
 
-    if (pickedFile.path != null) {
-      final bytes = await File(pickedFile.path!).readAsBytes();
-      final decodedBytes = isGzip ? GZipCodec().decode(bytes) : bytes;
-      jsonString = utf8.decode(decodedBytes);
-    } else if (pickedFile.bytes != null) {
-      final decodedBytes = isGzip
-          ? GZipCodec().decode(pickedFile.bytes!)
-          : pickedFile.bytes!;
-      jsonString = utf8.decode(decodedBytes);
-    } else {
-      return BackupResult(
-        success: false,
-        message: 'Could not read the selected file.',
+  Future<Map<String, dynamic>> prepareImport(
+    Uint8List bytes,
+    String password,
+  ) async {
+    final snapshot = await _snapshot();
+    final payload = isLegacy(bytes)
+        ? snapshot.convertLegacy(
+            jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>,
+          )
+        : await BackupCodec.decode(bytes, password);
+    if (payload['archive_type'] == 'damaged_data_recovery_v1') {
+      throw const FormatException(
+        'This is a recovery archive of damaged data, not a restorable backup. '
+        'Keep it and its password for manual recovery. Use your healthy backup to restore the app.',
       );
     }
+    await snapshot.validate(payload);
+    return payload;
+  }
 
-      final data = jsonDecode(jsonString) as Map<String, dynamic>;
-      if (data['app'] != 'multiplicity') {
-        return BackupResult(
-          success: false,
-          message: 'This doesn\'t look like a Multiplicity backup file.',
+  Future<BackupResult> importBackup(
+    Map<String, dynamic> payload,
+    String password,
+  ) => DataOperationLock.run(() => _importBackup(payload, password));
+
+  Future<BackupResult> _importBackup(
+    Map<String, dynamic> payload,
+    String password,
+  ) async {
+    final state = DataMaintenance.instance;
+    state.begin();
+    File? safety;
+    var replacementStarted = false;
+    var copyDescription = 'Your safety copy uses the same backup password.';
+    try {
+      final snapshot = await _snapshot();
+      await snapshot.validate(payload);
+      final copy = await _saveSafetyCopy(password);
+      safety = copy.file;
+      if (copy.recoveryArchive) {
+        copyDescription =
+            'Current data was damaged. An encrypted recovery archive preserves '
+            'the original records and available app images using the same backup password. '
+            'It requires manual recovery and cannot recreate missing images or repair unreadable journals.';
+      }
+      replacementStarted = true;
+      await FrontingNotificationService.instance.suspend();
+      await snapshot.restore(payload);
+      await recoverPendingOperations();
+      await _reload();
+      state.notice = 'Backup restored. $copyDescription\n${safety.path}';
+      state.finish(refresh: true);
+      return BackupResult(
+        success: true,
+        message: 'Backup restored. $copyDescription\n${safety.path}',
+        savedPath: safety.path,
+      );
+    } catch (error) {
+      state.notice = safety == null ? null : 'Safety copy: ${safety.path}';
+      state.finish(recovery: replacementStarted);
+      return BackupResult(
+        success: false,
+        message:
+            '${_error(error, 'Restore failed.')} '
+            '${safety == null ? 'Existing data was not replaced.' : 'Safety copy: ${safety.path}'}',
+      );
+    }
+  }
+
+  Future<void> _applyPreferences(Map<String, dynamic> values) async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in DataSnapshot.preferenceTypes.keys) {
+      final value = values[key];
+      final bool ok;
+      if (value == null) {
+        ok = await prefs.remove(key);
+      } else if (value is String) {
+        ok = await prefs.setString(key, value);
+      } else if (value is bool) {
+        ok = await prefs.setBool(key, value);
+      } else if (value is int) {
+        ok = await prefs.setInt(key, value);
+      } else {
+        ok = await prefs.setStringList(key, (value as List).cast<String>());
+      }
+      if (!ok) throw StateError('Unable to save app preferences.');
+    }
+  }
+
+  Future<void> recoverPendingOperations() =>
+      DataOperationLock.run(_recoverPendingOperations);
+
+  Future<void> _recoverPendingOperations() async {
+    final wipe = await db
+        .customSelect(
+          "SELECT value FROM app_metadata WHERE key = 'wipe_pending'",
+        )
+        .get();
+    if (wipe.isNotEmpty) {
+      await ScheduledBackupService.clearAfterWipe();
+      await FrontingNotificationService.instance.suspend();
+      await DefaultCacheManager().emptyCache();
+      final cache = await getTemporaryDirectory();
+      await for (final entry in cache.list(followLinks: false)) {
+        if (await FileSystemEntity.type(entry.path, followLinks: false) ==
+                FileSystemEntityType.file &&
+            RegExp(r'^crop_\d+\.jpg$').hasMatch(p.basename(entry.path))) {
+          await File(entry.path).delete();
+        }
+      }
+      final snapshot = await _snapshot();
+      final manifest = await db
+          .customSelect(
+            "SELECT value FROM app_metadata WHERE key = 'wipe_files'",
+          )
+          .get();
+      final recordedPaths = manifest.isEmpty
+          ? <String>{}
+          : (jsonDecode(manifest.single.read<String>('value')) as List)
+                .cast<String>()
+                .toSet();
+      for (final file in await snapshot.managedFiles(
+        includePending: true,
+        additionalPaths: recordedPaths,
+      )) {
+        await file.delete();
+      }
+      final backups = Directory(
+        p.join(snapshot.documents.path, 'hivemind_backups'),
+      );
+      final type = await FileSystemEntity.type(
+        backups.path,
+        followLinks: false,
+      );
+      if (type == FileSystemEntityType.directory) {
+        await for (final entry in backups.list(followLinks: false)) {
+          if (await FileSystemEntity.type(entry.path, followLinks: false) ==
+                  FileSystemEntityType.file &&
+              RegExp(
+                r'^before_restore_\d+\.hivemind(?:\.pending)?$',
+              ).hasMatch(p.basename(entry.path))) {
+            await File(entry.path).delete();
+          }
+        }
+      } else if (type != FileSystemEntityType.notFound) {
+        throw const FormatException(
+          'Backup folder is not a regular directory.',
         );
       }
+      await _applyPreferences({});
+      await EncryptionService.instance.resetAfterWipe();
+      await PinService.instance.resetAfterWipe();
+      await db.customStatement(
+        "DELETE FROM app_metadata WHERE key IN ('wipe_pending', 'wipe_files')",
+      );
+      await db.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+      await db.customStatement('VACUUM');
+    }
+    final restore = await db
+        .customSelect(
+          "SELECT value FROM app_metadata WHERE key = 'pending_preferences'",
+        )
+        .get();
+    if (restore.isNotEmpty) {
+      await _applyPreferences(
+        jsonDecode(restore.single.read<String>('value'))
+            as Map<String, dynamic>,
+      );
+      await db.customStatement(
+        "DELETE FROM app_metadata WHERE key = 'pending_preferences'",
+      );
+    }
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+  }
 
-      final version = data['backup_version'] as int? ?? 1;
-      if (version > _backupVersion) {
-        return BackupResult(
-          success: false,
-          message:
-              'This backup was made with a newer version of Multiplicity. '
-              'Please update the app and try again.',
-        );
-      }
+  Future<void> _reload() async {
+    await AccessibilityService.instance.init();
+    await PageNamesService.instance.init();
+    await FrontingNotificationService.instance.init();
+  }
 
-      int imported = 0;
-      int skipped = 0;
+  Future<void> retryRecovery() async {
+    final state = DataMaintenance.instance;
+    state.begin();
+    try {
+      await recoverPendingOperations();
+      await _reload();
+      state.finish(refresh: true);
+    } catch (_) {
+      state.finish(recovery: true);
+    }
+  }
 
-      final appDir = await getApplicationDocumentsDirectory();
+  Future<BackupResult> wipeAllData() => DataOperationLock.run(_wipeAllData);
 
-      // ── Subsystems ──────────────────────────────────────────────────
-      final subsystems = (data['subsystems'] as List<dynamic>? ?? []);
-      final Map<int, int> subsystemIdMap = {};
-      for (final s in subsystems) {
-        final existing = await (db.select(db.subsystems)
-              ..where((sub) => sub.name.equals(s['name'] as String)))
-            .getSingleOrNull();
-        if (existing != null) {
-          subsystemIdMap[s['subsystem_id'] as int] = existing.subsystemId;
-          skipped++;
-        } else {
-          final newId = await db.into(db.subsystems).insert(
-                SubsystemsCompanion(
-                  systemId: const Value(1),
-                  name: Value(s['name'] as String),
-                  description: Value(s['description'] as String?),
-                  colour: Value(s['colour'] as String?),
-                ),
-              );
-          subsystemIdMap[s['subsystem_id'] as int] = newId;
-          imported++;
-        }
-      }
-
-      // ── Tags ────────────────────────────────────────────────────────
-      final tags = (data['tags'] as List<dynamic>? ?? []);
-      final Map<int, int> tagIdMap = {};
-      for (final t in tags) {
-        final existing = await (db.select(db.tags)
-              ..where((tag) => tag.name.equals(t['name'] as String)))
-            .getSingleOrNull();
-        if (existing != null) {
-          tagIdMap[t['tag_id'] as int] = existing.tagId;
-          skipped++;
-        } else {
-          final newId = await db.into(db.tags).insert(
-                TagsCompanion(
-                  systemId: const Value(1),
-                  name: Value(t['name'] as String),
-                  colour: Value(t['colour'] as String?),
-                ),
-              );
-          tagIdMap[t['tag_id'] as int] = newId;
-          imported++;
-        }
-      }
-
-      // ── Alters ──────────────────────────────────────────────────────
-      final alters = (data['alters'] as List<dynamic>? ?? []);
-      final Map<int, int> alterIdMap = {};
-      for (final a in alters) {
-        final existing = await (db.select(db.alters)
-              ..where((alt) => alt.name.equals(a['name'] as String)))
-            .getSingleOrNull();
-        if (existing != null) {
-          alterIdMap[a['alter_id'] as int] = existing.alterId;
-          skipped++;
-        } else {
-          final remappedSubsystemId = a['subsystem_id'] != null
-              ? subsystemIdMap[a['subsystem_id'] as int]
-              : null;
-          final newId = await db.into(db.alters).insert(
-                AltersCompanion(
-                  systemId: const Value(1),
-                  subsystemId: Value(remappedSubsystemId),
-                  name: Value(a['name'] as String),
-                  displayName: Value(a['display_name'] as String?),
-                  pronouns: Value(a['pronouns'] as String?),
-                  description: Value(a['description'] as String?),
-                  avatarUrl: Value(a['avatar_url'] as String?),
-                  colour: Value(a['colour'] as String?),
-                  isArchived: Value(a['is_archived'] as bool? ?? false),
-                  isPinned: Value(a['is_pinned'] as bool? ?? false),
-                ),
-              );
-
-          // ── Restore images ─────────────────────────────────────────
-          String? savedAvatarPath;
-          String? savedBannerPath;
-
-          if (a['avatar_data'] != null) {
-            final bytes = base64Decode(a['avatar_data'] as String);
-            final file =
-                File(p.join(appDir.path, 'avatars', '$newId.jpg'));
-            await file.parent.create(recursive: true);
-            await file.writeAsBytes(bytes);
-            savedAvatarPath = file.path;
-          }
-          if (a['banner_data'] != null) {
-            final bytes = base64Decode(a['banner_data'] as String);
-            final file =
-                File(p.join(appDir.path, 'banners', '$newId.jpg'));
-            await file.parent.create(recursive: true);
-            await file.writeAsBytes(bytes);
-            savedBannerPath = file.path;
-          }
-
-          if (savedAvatarPath != null || savedBannerPath != null) {
-            await (db.update(db.alters)
-                  ..where((alt) => alt.alterId.equals(newId)))
-                .write(AltersCompanion(
-                  avatarPath: Value(savedAvatarPath),
-                  bannerPath: Value(savedBannerPath),
-                ));
-          }
-
-          alterIdMap[a['alter_id'] as int] = newId;
-          imported++;
-        }
-      }
-
-      // ── AlterTags ───────────────────────────────────────────────────
-      final alterTags = (data['alter_tags'] as List<dynamic>? ?? []);
-      for (final at in alterTags) {
-        final newAlterId = alterIdMap[at['alter_id'] as int];
-        final newTagId = tagIdMap[at['tag_id'] as int];
-        if (newAlterId == null || newTagId == null) continue;
-        await db.into(db.alterTags).insertOnConflictUpdate(
-              AlterTagsCompanion(
-                alterId: Value(newAlterId),
-                tagId: Value(newTagId),
-              ),
-            );
-      }
-
-      // ── Front entries ───────────────────────────────────────────────
-      final frontEntries =
-          (data['front_entries'] as List<dynamic>? ?? []);
-      for (final f in frontEntries) {
-        final newAlterId = alterIdMap[f['alter_id'] as int];
-        if (newAlterId == null) continue;
-        final startTime = DateTime.parse(f['start_time'] as String);
-        final existing = await (db.select(db.frontEntries)
-              ..where((fe) => Expression.and([
-                    fe.alterId.equals(newAlterId),
-                    fe.startTime.equals(startTime),
-                  ])))
-            .getSingleOrNull();
-        if (existing != null) {
-          skipped++;
-          continue;
-        }
-        await db.into(db.frontEntries).insert(
-              FrontEntriesCompanion(
-                systemId: const Value(1),
-                alterId: Value(newAlterId),
-                startTime: Value(startTime),
-                endTime: Value(f['end_time'] != null
-                    ? DateTime.parse(f['end_time'] as String)
-                    : null),
-                isMainFronter:
-                    Value(f['is_main_fronter'] as bool? ?? false),
-                status: Value(f['status'] as String?),
-                notes: Value(f['notes'] as String?),
-              ),
-            );
-        imported++;
-      }
-
-      // ── Journal entries ─────────────────────────────────────────────
-      final journals =
-          (data['journal_entries'] as List<dynamic>? ?? []);
-      int journalsImported = 0;
-      for (final j in journals) {
-        final newAlterId = j['alter_id'] != null
-            ? alterIdMap[j['alter_id'] as int]
-            : null;
-        final createdAt = DateTime.parse(j['created_at'] as String);
-        final existing = await (db.select(db.journalEntries)
-              ..where((je) => je.createdAt.equals(createdAt)))
-            .getSingleOrNull();
-        if (existing != null) {
-          skipped++;
-          continue;
-        }
-        await db.into(db.journalEntries).insert(
-              JournalEntriesCompanion(
-                systemId: const Value(1),
-                alterId: Value(newAlterId),
-                title: Value(j['title'] as String?),
-                content: Value(base64Decode(j['content'] as String)),
-                contentIv: Value(j['content_iv'] != null
-                    ? base64Decode(j['content_iv'] as String)
-                    : null),
-                isPrivate: Value(j['is_private'] as bool? ?? false),
-                isSystemJournal:
-                    Value(j['is_system_journal'] as bool? ?? true),
-                contentWarning:
-                    Value(j['content_warning'] as String?),
-              ),
-            );
-        journalsImported++;
-        imported++;
-      }
-
-      // ── Custom fields ───────────────────────────────────────────────
-      final customFields =
-          (data['custom_fields'] as List<dynamic>? ?? []);
-      for (final cf in customFields) {
-        final oldAlterId = cf['alter_id'] as int;
-        final newAlterId =
-            oldAlterId == 0 ? 0 : alterIdMap[oldAlterId];
-        if (newAlterId == null) continue;
-        final existing = await (db.select(db.customFields)
-              ..where((f) => Expression.and([
-                    f.alterId.equals(newAlterId),
-                    f.fieldName.equals(cf['field_name'] as String),
-                  ])))
-            .getSingleOrNull();
-        if (existing != null) {
-          skipped++;
-          continue;
-        }
-        await db.into(db.customFields).insert(
-              CustomFieldsCompanion(
-                alterId: Value(newAlterId),
-                fieldName: Value(cf['field_name'] as String),
-                fieldValue: Value(cf['field_value'] as String?),
-                fieldType:
-                    Value(cf['field_type'] as String? ?? 'text'),
-                isPrivate: Value(cf['is_private'] as bool? ?? false),
-              ),
-            );
-        imported++;
-      }
-
-      final journalNote = journalsImported > 0
-          ? ' $journalsImported journal entries imported! ⚠️ journal content may be unreadable on this device if the encryption key differs.'
-          : '';
-
+  Future<BackupResult> _wipeAllData() async {
+    final state = DataMaintenance.instance;
+    state.begin();
+    try {
+      await FrontingNotificationService.instance.suspend();
+      final snapshot = await _snapshot();
+      await snapshot.managedFiles();
+      await snapshot.wipeDatabase();
+      await recoverPendingOperations();
+      await _reload();
+      state.notice =
+          'Local app data and internal safety copies were deleted. Exported backups outside the app remain.';
+      state.finish(refresh: true);
       return BackupResult(
         success: true,
         message:
-            'Import complete: $imported items added, $skipped already existed.$journalNote',
-        hasJournalWarning: journalsImported > 0,
+            'Local app data and internal safety copies were deleted. Exported backups outside the app remain.',
       );
-    } catch (e) {
+    } catch (error) {
+      state.finish(recovery: true);
       return BackupResult(
         success: false,
-        message: 'Import failed: ${e.toString()}',
+        message: _error(error, 'Deletion could not finish.'),
       );
     }
   }
 
-  // ── Wipe ─────────────────────────────────────────────────────────────────
-
-  Future<BackupResult> wipeAllData() async {
-    try {
-      await db.delete(db.journalEntries).go();
-      await db.delete(db.frontEntries).go();
-      await db.delete(db.customFields).go();
-      await db.delete(db.alterTags).go();
-      await db.delete(db.alters).go();
-      await db.delete(db.tags).go();
-      await db.delete(db.subsystems).go();
-      await db.delete(db.systemTable).go();
-      return BackupResult(success: true, message: 'All data wiped.');
-    } catch (e) {
-      return BackupResult(
-          success: false,
-          message: 'Wipe failed: ${e.toString()}');
-    }
-  }
+  String _error(Object error, String fallback) => error is FormatException
+      ? error.message
+      : '$fallback Please check file access and available storage, then try again.';
 }
 
 class BackupResult {
   final bool success;
   final String message;
-  final bool hasJournalWarning;
   final String? savedPath;
-  BackupResult({
-    required this.success,
-    required this.message,
-    this.hasJournalWarning = false,
-    this.savedPath,
-  });
+  BackupResult({required this.success, required this.message, this.savedPath});
 }

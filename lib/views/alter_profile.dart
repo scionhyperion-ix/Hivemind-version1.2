@@ -1,3 +1,4 @@
+import 'journal.dart';
 import 'dart:io';
 import 'package:gif/gif.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import '../database/database.dart';
 import '../main.dart';
+import '../services/custom_field_service.dart';
 import '../services/accessibility_service.dart';
 import '../services/image_service.dart';
 import '../services/url_resolver_service.dart';
@@ -15,6 +17,9 @@ import '../widgets/markdown_renderer.dart';
 import '../widgets/text_template_picker.dart';
 import 'members.dart';
 import 'relationships.dart';
+import 'member_front_history.dart';
+import 'direct_relationships.dart';
+import 'relationship_group_profile.dart';
 
 class AlterProfilePage extends StatefulWidget {
   final Alter alter;
@@ -29,6 +34,7 @@ class _AlterProfilePageState extends State<AlterProfilePage>
   late Alter _alter;
   late TabController _tabController;
   int _detailsRebuildKey = 0;
+  final _detailsScrollController = ScrollController();
 
   @override
   void initState() {
@@ -53,22 +59,27 @@ class _AlterProfilePageState extends State<AlterProfilePage>
     }
 
     if (needsUpdate) {
-      await (db.update(db.alters)
-            ..where((a) => a.alterId.equals(_alter.alterId)))
-          .write(update);
+      await (db.update(
+        db.alters,
+      )..where((a) => a.alterId.equals(_alter.alterId))).write(update);
     }
   }
 
   @override
   void dispose() {
+    _detailsScrollController.dispose();
     _tabController.dispose();
     super.dispose();
   }
 
   Color get _colour => _parseColour(_alter.colour);
 
-  Widget _buildImage(String path,
-      {BoxFit fit = BoxFit.cover, double? width, double? height}) {
+  Widget _buildImage(
+    String path, {
+    BoxFit fit = BoxFit.cover,
+    double? width,
+    double? height,
+  }) {
     if (path.toLowerCase().endsWith('.gif')) {
       return Gif(
         image: FileImage(File(path)),
@@ -79,8 +90,13 @@ class _AlterProfilePageState extends State<AlterProfilePage>
         placeholder: (context) => const SizedBox(),
       );
     }
-    return Image.file(File(path),
-        fit: fit, width: width, height: height, gaplessPlayback: true);
+    return Image.file(
+      File(path),
+      fit: fit,
+      width: width,
+      height: height,
+      gaplessPlayback: true,
+    );
   }
 
   Color _parseColour(String? hex) {
@@ -103,9 +119,9 @@ class _AlterProfilePageState extends State<AlterProfilePage>
       _alter.avatarUrl != null && _alter.avatarUrl!.isNotEmpty;
 
   Future<List<Tag>> _getAlterTags() async {
-    final alterTags = await (db.select(db.alterTags)
-          ..where((at) => at.alterId.equals(_alter.alterId)))
-        .get();
+    final alterTags = await (db.select(
+      db.alterTags,
+    )..where((at) => at.alterId.equals(_alter.alterId))).get();
     if (alterTags.isEmpty) return [];
     final tagIds = alterTags.map((at) => at.tagId).toList();
     return (db.select(db.tags)..where((t) => t.tagId.isIn(tagIds))).get();
@@ -119,24 +135,34 @@ class _AlterProfilePageState extends State<AlterProfilePage>
   }
 
   Future<List<CustomField>> _getCustomFields() async {
-    final all = await (db.select(db.customFields)
-          ..where((cf) => cf.alterId.equals(_alter.alterId))
-          ..orderBy([(cf) => OrderingTerm.asc(cf.sortOrder)]))
-        .get();
-    return all.where((f) =>
-        (f.fieldValue != null && f.fieldValue!.isNotEmpty) || f.sortOrder > 0
-    ).toList();
+    final all =
+        await (db.select(db.customFields)
+              ..where((cf) => cf.alterId.equals(_alter.alterId))
+              ..orderBy([
+                (cf) => OrderingTerm.asc(cf.sortOrder),
+                (cf) => OrderingTerm.asc(cf.fieldId),
+              ]))
+            .get();
+    return all
+        .where(
+          (f) =>
+              (f.fieldValue != null && f.fieldValue!.isNotEmpty) ||
+              f.sortOrder > 0,
+        )
+        .toList();
   }
 
   Future<List<CustomField>> _getUnusedGlobalFields() async {
-    final globalFields = await (db.select(db.customFields)
-          ..where((cf) => cf.alterId.equals(0)))
-        .get();
-    final existingFields = await (db.select(db.customFields)
-          ..where((cf) => cf.alterId.equals(_alter.alterId)))
-        .get();
+    final globalFields = await CustomFieldService(db).globals();
+    final existingFields = await (db.select(
+      db.customFields,
+    )..where((cf) => cf.alterId.equals(_alter.alterId))).get();
     final usedNames = existingFields
-        .where((f) => (f.fieldValue != null && f.fieldValue!.isNotEmpty) || f.sortOrder > 0)
+        .where(
+          (f) =>
+              (f.fieldValue != null && f.fieldValue!.isNotEmpty) ||
+              f.sortOrder > 0,
+        )
         .map((f) => f.fieldName)
         .toSet();
     return globalFields.where((f) => !usedNames.contains(f.fieldName)).toList();
@@ -144,46 +170,60 @@ class _AlterProfilePageState extends State<AlterProfilePage>
 
   Future<void> _addFieldToAlter(CustomField global) async {
     final existing = await _getCustomFields();
-    final existingRow = await (db.select(db.customFields)
-          ..where((cf) => Expression.and([
+    final nextOrder =
+        existing.fold<int>(
+          0,
+          (order, f) => f.sortOrder > order ? f.sortOrder : order,
+        ) +
+        1;
+    final existingRow =
+        await (db.select(db.customFields)..where(
+              (cf) => Expression.and([
                 cf.alterId.equals(_alter.alterId),
                 cf.fieldName.equals(global.fieldName),
-              ])))
-        .getSingleOrNull();
+              ]),
+            ))
+            .getSingleOrNull();
     if (existingRow != null) {
       await (db.update(db.customFields)
             ..where((cf) => cf.fieldId.equals(existingRow.fieldId)))
-          .write(CustomFieldsCompanion(sortOrder: Value(existing.length + 1)));
+          .write(CustomFieldsCompanion(sortOrder: Value(nextOrder)));
     } else {
-      await db.into(db.customFields).insert(CustomFieldsCompanion.insert(
-            alterId: _alter.alterId,
-            fieldName: global.fieldName,
-            fieldType: Value(global.fieldType),
-            isPrivate: Value(global.isPrivate),
-            sortOrder: Value(existing.length + 1),
-          ));
+      await db
+          .into(db.customFields)
+          .insert(
+            CustomFieldsCompanion.insert(
+              alterId: _alter.alterId,
+              fieldName: global.fieldName,
+              fieldType: Value(global.fieldType),
+              isPrivate: Value(global.isPrivate),
+              sortOrder: Value(nextOrder),
+            ),
+          );
     }
     setState(() => _detailsRebuildKey++);
   }
 
   Future<void> _reorderFields(List<CustomField> fields) async {
-    for (var i = 0; i < fields.length; i++) {
-      await (db.update(db.customFields)
-            ..where((cf) => cf.fieldId.equals(fields[i].fieldId)))
-          .write(CustomFieldsCompanion(sortOrder: Value(i)));
-    }
+    await db.transaction(() async {
+      for (var i = 0; i < fields.length; i++) {
+        await (db.update(db.customFields)
+              ..where((cf) => cf.fieldId.equals(fields[i].fieldId)))
+            .write(CustomFieldsCompanion(sortOrder: Value(i + 1)));
+      }
+    });
   }
 
   /// Returns all RelationshipGroups that this alter is a member of.
   Future<List<RelationshipGroup>> _getRelationshipGroups() async {
-    final memberships = await (db.select(db.relationshipMembers)
-          ..where((m) => m.alterId.equals(_alter.alterId)))
-        .get();
+    final memberships = await (db.select(
+      db.relationshipMembers,
+    )..where((m) => m.alterId.equals(_alter.alterId))).get();
     if (memberships.isEmpty) return [];
     final groupIds = memberships.map((m) => m.groupId).toList();
-    return (db.select(db.relationshipGroups)
-          ..where((g) => g.relationshipGroupId.isIn(groupIds)))
-        .get();
+    return (db.select(
+      db.relationshipGroups,
+    )..where((g) => g.relationshipGroupId.isIn(groupIds))).get();
   }
 
   void _editField(CustomField field) async {
@@ -201,31 +241,64 @@ class _AlterProfilePageState extends State<AlterProfilePage>
         await _editTextField(field);
     }
   }
+
+  Future<void> _confirmRemoveField(CustomField field) async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove field?'),
+        content: Text(
+          'Remove "${field.fieldName}" and its value from this member? The global definition and other members stay unchanged.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (remove == true && mounted) await _deleteFieldFromAlter(field);
+  }
+
   Future<void> _deleteFieldFromAlter(CustomField field) async {
-    await (db.delete(db.customFields)
-          ..where((cf) => cf.fieldId.equals(field.fieldId)))
-        .go();
-    if (mounted) setState(() => _detailsRebuildKey++);
+    try {
+      await CustomFieldService(db).deleteField(field);
+      if (mounted) setState(() => _detailsRebuildKey++);
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is FormatException
+                  ? error.message
+                  : 'Could not remove this field. Please try again.',
+            ),
+          ),
+        );
+    }
   }
 
   Future<void> _editDateField(CustomField field) async {
     if (!mounted) return;
-    final a11y    = context.read<AccessibilityService>();
-    final colour  = _colour;
-    final cardBg    = a11y.cardBackground;
+    final a11y = context.read<AccessibilityService>();
+    final colour = _colour;
+    final cardBg = a11y.cardBackground;
     final primaryTx = a11y.primaryText;
 
-    DateTime initial = DateTime.now();
-    if (field.fieldValue != null && field.fieldValue!.isNotEmpty) {
-      try { initial = DateTime.parse(field.fieldValue!); } catch (_) {}
-    }
+    final initial =
+        CustomFieldService.parseDate(field.fieldValue) ?? DateTime.now();
 
     if (!mounted) return;
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2100),
+      firstDate: DateTime(initial.year < 1900 ? initial.year : 1900),
+      lastDate: DateTime(initial.year > 2100 ? initial.year + 1 : 2100, 12, 31),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: ColorScheme.dark(
@@ -257,13 +330,13 @@ class _AlterProfilePageState extends State<AlterProfilePage>
     bool isLink = false,
   }) async {
     if (!mounted) return;
-    final a11y        = context.read<AccessibilityService>();
-    final colour      = _colour;
-    final cardBg      = a11y.cardBackground;
-    final primaryTx   = a11y.primaryText;
+    final a11y = context.read<AccessibilityService>();
+    final colour = _colour;
+    final cardBg = a11y.cardBackground;
+    final primaryTx = a11y.primaryText;
     final secondaryTx = a11y.secondaryText;
-    final inputFill   = a11y.inputFill;
-    final navigator   = Navigator.of(context);
+    final inputFill = a11y.inputFill;
+    final navigator = Navigator.of(context);
 
     final controller = TextEditingController(text: field.fieldValue ?? '');
 
@@ -276,8 +349,7 @@ class _AlterProfilePageState extends State<AlterProfilePage>
             Icon(_fieldTypeIcon(field.fieldType), color: colour, size: 18),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(field.fieldName,
-                  style: TextStyle(color: primaryTx)),
+              child: Text(field.fieldName, style: TextStyle(color: primaryTx)),
             ),
           ],
         ),
@@ -296,8 +368,8 @@ class _AlterProfilePageState extends State<AlterProfilePage>
               keyboardType: numeric
                   ? TextInputType.number
                   : isLink
-                      ? TextInputType.url
-                      : TextInputType.multiline,
+                  ? TextInputType.url
+                  : TextInputType.multiline,
               inputFormatters: numeric
                   ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))]
                   : null,
@@ -327,10 +399,13 @@ class _AlterProfilePageState extends State<AlterProfilePage>
           ),
           TextButton(
             onPressed: () async {
-              await (db.update(db.customFields)
-                    ..where((cf) => cf.fieldId.equals(field.fieldId)))
-                  .write(CustomFieldsCompanion(
-                      fieldValue: Value(controller.text.trim())));
+              await (db.update(
+                db.customFields,
+              )..where((cf) => cf.fieldId.equals(field.fieldId))).write(
+                CustomFieldsCompanion(
+                  fieldValue: Value(controller.text.trim()),
+                ),
+              );
               if (!dialogContext.mounted) return;
               navigator.pop();
               if (mounted) setState(() => _detailsRebuildKey++);
@@ -410,20 +485,21 @@ class _AlterProfilePageState extends State<AlterProfilePage>
           cropAspectRatio: 1.0,
         );
         if (path == null) return;
-        await (db.update(db.alters)
-              ..where((a) => a.alterId.equals(_alter.alterId)))
-            .write(AltersCompanion(
-          avatarPath: Value(path),
-          avatarUrl: const Value(null),
-        ));
+        await (db.update(
+          db.alters,
+        )..where((a) => a.alterId.equals(_alter.alterId))).write(
+          AltersCompanion(
+            avatarPath: Value(path),
+            avatarUrl: const Value(null),
+          ),
+        );
       },
       onUrl: (url) async {
-        await (db.update(db.alters)
-              ..where((a) => a.alterId.equals(_alter.alterId)))
-            .write(AltersCompanion(
-          avatarUrl: Value(url),
-          avatarPath: const Value(null),
-        ));
+        await (db.update(
+          db.alters,
+        )..where((a) => a.alterId.equals(_alter.alterId))).write(
+          AltersCompanion(avatarUrl: Value(url), avatarPath: const Value(null)),
+        );
       },
     );
   }
@@ -442,12 +518,11 @@ class _AlterProfilePageState extends State<AlterProfilePage>
             .write(AltersCompanion(bannerPath: Value(path)));
       },
       onUrl: (url) async {
-        await (db.update(db.alters)
-              ..where((a) => a.alterId.equals(_alter.alterId)))
-            .write(AltersCompanion(
-          bannerUrl: Value(url),
-          bannerPath: const Value(null),
-        ));
+        await (db.update(
+          db.alters,
+        )..where((a) => a.alterId.equals(_alter.alterId))).write(
+          AltersCompanion(bannerUrl: Value(url), bannerPath: const Value(null)),
+        );
       },
     );
   }
@@ -459,50 +534,8 @@ class _AlterProfilePageState extends State<AlterProfilePage>
     final isText = field.fieldType == 'text';
     final colour = _colour;
 
-    return Dismissible(
+    return KeyedSubtree(
       key: ValueKey(field.fieldId),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(
-          color: Colors.red.shade700,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        child: const Icon(Icons.delete_outline, color: Colors.white, size: 22),
-      ),
-      confirmDismiss: (_) async {
-        return await showDialog<bool>(
-          context: context,
-          builder: (ctx) {
-            final cardBg = a11y.cardBackground;
-            return AlertDialog(
-              backgroundColor: cardBg,
-              title: Text('Remove field?',
-                  style: TextStyle(color: a11y.primaryText)),
-              content: Text(
-                'This removes "${field.fieldName}" from this alter only. '
-                'The global field definition stays intact.',
-                style: TextStyle(color: a11y.secondaryText, fontSize: 13),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text('Cancel',
-                      style: TextStyle(color: a11y.secondaryText)),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Remove',
-                      style: TextStyle(color: Colors.red)),
-                ),
-              ],
-            );
-          },
-        ) ?? false;
-      },
-      onDismissed: (_) => _deleteFieldFromAlter(field),
       child: _card(
         margin: const EdgeInsets.only(bottom: 8),
         child: InkWell(
@@ -517,12 +550,21 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                   children: [
                     Row(
                       children: [
-                        Icon(_fieldTypeIcon(field.fieldType),
-                            size: 12, color: colour),
+                        Icon(
+                          _fieldTypeIcon(field.fieldType),
+                          size: 12,
+                          color: colour,
+                        ),
                         const SizedBox(width: 4),
-                        Text(field.fieldName,
+                        Expanded(
+                          child: Text(
+                            field.fieldName,
                             style: TextStyle(
-                                color: a11y.secondaryText, fontSize: 12)),
+                              color: a11y.secondaryText,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -556,11 +598,23 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Icon(
-                isEmpty ? Icons.add_outlined : Icons.edit_outlined,
-                color: a11y.secondaryText,
-                size: 16,
+              IconButton(
+                tooltip: 'Edit ${field.fieldName}',
+                onPressed: () => _editField(field),
+                icon: Icon(
+                  isEmpty ? Icons.add_outlined : Icons.edit_outlined,
+                  color: a11y.secondaryText,
+                  size: 18,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Remove ${field.fieldName}',
+                onPressed: () => _confirmRemoveField(field),
+                icon: Icon(
+                  Icons.delete_outline,
+                  color: a11y.secondaryText,
+                  size: 18,
+                ),
               ),
             ],
           ),
@@ -577,9 +631,9 @@ class _AlterProfilePageState extends State<AlterProfilePage>
     return Scaffold(
       backgroundColor: a11y.cardBackground2,
       body: StreamBuilder<Alter?>(
-        stream: (db.select(db.alters)
-              ..where((a) => a.alterId.equals(_alter.alterId)))
-            .watchSingleOrNull(),
+        stream: (db.select(
+          db.alters,
+        )..where((a) => a.alterId.equals(_alter.alterId))).watchSingleOrNull(),
         builder: (context, snapshot) {
           if (snapshot.hasData && snapshot.data != null) {
             _alter = snapshot.data!;
@@ -599,7 +653,9 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                   labelColor: colour,
                   unselectedLabelColor: a11y.secondaryText,
                   labelStyle: const TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: 13),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                   tabs: const [
                     Tab(text: 'PROFILE'),
                     Tab(text: 'DETAILS'),
@@ -608,27 +664,29 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                 actions: [
                   if (_alter.bannerPath != null || _alter.bannerUrl != null)
                     IconButton(
-                      icon: const Icon(Icons.hide_image_outlined,
-                          color: Colors.white),
+                      icon: const Icon(
+                        Icons.hide_image_outlined,
+                        color: Colors.white,
+                      ),
                       onPressed: () async {
                         await (db.update(db.alters)
                               ..where((a) => a.alterId.equals(_alter.alterId)))
-                            .write(const AltersCompanion(
-                          bannerPath: Value(null),
-                          bannerUrl: Value(null),
-                        ));
+                            .write(
+                              const AltersCompanion(
+                                bannerPath: Value(null),
+                                bannerUrl: Value(null),
+                              ),
+                            );
                       },
                       tooltip: 'Remove banner',
                     ),
                   IconButton(
-                    icon: const Icon(Icons.image_outlined,
-                        color: Colors.white),
+                    icon: const Icon(Icons.image_outlined, color: Colors.white),
                     onPressed: _pickBanner,
                     tooltip: 'Change banner',
                   ),
                   IconButton(
-                    icon: const Icon(Icons.edit_outlined,
-                        color: Colors.white),
+                    icon: const Icon(Icons.edit_outlined, color: Colors.white),
                     onPressed: _openEditModal,
                     tooltip: 'Edit member',
                   ),
@@ -658,9 +716,8 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                               ),
                             ),
                           ),
-                          placeholder: (_, __) => Container(
-                            color: _colour.withValues(alpha: 0.2),
-                          ),
+                          placeholder: (_, __) =>
+                              Container(color: _colour.withValues(alpha: 0.2)),
                         )
                       else
                         Container(
@@ -701,57 +758,67 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                                       child: SizedBox(
                                         width: 72,
                                         height: 72,
-                                        child: _alter.avatarPath != null &&
-                                                File(_alter.avatarPath!)
-                                                    .existsSync()
-                                            ? _buildImage(_alter.avatarPath!,
-                                                width: 72, height: 72)
+                                        child:
+                                            _alter.avatarPath != null &&
+                                                File(
+                                                  _alter.avatarPath!,
+                                                ).existsSync()
+                                            ? _buildImage(
+                                                _alter.avatarPath!,
+                                                width: 72,
+                                                height: 72,
+                                              )
                                             : _hasNetworkAvatar()
-                                                ? CachedNetworkImage(
-                                                    imageUrl: _alter.avatarUrl!,
-                                                    width: 72,
-                                                    height: 72,
-                                                    fit: BoxFit.cover,
-                                                    fadeInDuration: const Duration(milliseconds: 200),
-                                                    errorWidget: (_, __, ___) => CircleAvatar(
+                                            ? CachedNetworkImage(
+                                                imageUrl: _alter.avatarUrl!,
+                                                width: 72,
+                                                height: 72,
+                                                fit: BoxFit.cover,
+                                                fadeInDuration: const Duration(
+                                                  milliseconds: 200,
+                                                ),
+                                                errorWidget: (_, __, ___) =>
+                                                    CircleAvatar(
                                                       radius: 36,
                                                       backgroundColor: _colour,
                                                       child: Text(
-                                                        _alter.name[0].toUpperCase(),
+                                                        _alter.name[0]
+                                                            .toUpperCase(),
                                                         style: const TextStyle(
                                                           color: Colors.white,
                                                           fontSize: 28,
-                                                          fontWeight: FontWeight.w800,
+                                                          fontWeight:
+                                                              FontWeight.w800,
                                                         ),
                                                       ),
                                                     ),
-                                                    placeholder: (_, __) => CircleAvatar(
+                                                placeholder: (_, __) =>
+                                                    CircleAvatar(
                                                       radius: 36,
-                                                      backgroundColor: _colour.withValues(alpha: 0.4),
+                                                      backgroundColor: _colour
+                                                          .withValues(
+                                                            alpha: 0.4,
+                                                          ),
                                                     ),
-                                                  )
-                                                : CircleAvatar(
-                                                    radius: 36,
-                                                    backgroundColor: colour,
-                                                    backgroundImage:
-                                                        _getAvatarImage(),
-                                                    child: _getAvatarImage() ==
-                                                            null
-                                                        ? Text(
-                                                            _alter.name[0]
-                                                                .toUpperCase(),
-                                                            style:
-                                                                const TextStyle(
-                                                              color:
-                                                                  Colors.white,
-                                                              fontSize: 28,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w800,
-                                                            ),
-                                                          )
-                                                        : null,
-                                                  ),
+                                              )
+                                            : CircleAvatar(
+                                                radius: 36,
+                                                backgroundColor: colour,
+                                                backgroundImage:
+                                                    _getAvatarImage(),
+                                                child: _getAvatarImage() == null
+                                                    ? Text(
+                                                        _alter.name[0]
+                                                            .toUpperCase(),
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 28,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                        ),
+                                                      )
+                                                    : null,
+                                              ),
                                       ),
                                     ),
                                     Positioned(
@@ -763,12 +830,15 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                                           color: colour,
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                              color: Colors.black, width: 2),
+                                            color: Colors.black,
+                                            width: 2,
+                                          ),
                                         ),
                                         child: const Icon(
-                                            Icons.camera_alt_outlined,
-                                            color: Colors.white,
-                                            size: 10),
+                                          Icons.camera_alt_outlined,
+                                          color: Colors.white,
+                                          size: 10,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -788,29 +858,41 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                                         fontWeight: FontWeight.w800,
                                         shadows: [
                                           Shadow(
-                                              color: Colors.black54,
-                                              blurRadius: 4)
+                                            color: Colors.black54,
+                                            blurRadius: 4,
+                                          ),
                                         ],
                                       ),
                                     ),
                                     if (_alter.displayName != null)
-                                      Text(_alter.name,
-                                          style: TextStyle(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.7),
-                                              fontSize: 14)),
+                                      Text(
+                                        _alter.name,
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.7,
+                                          ),
+                                          fontSize: 14,
+                                        ),
+                                      ),
                                     if (_alter.pronouns != null)
-                                      Text(_alter.pronouns!,
-                                          style: TextStyle(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.7),
-                                              fontSize: 14)),
+                                      Text(
+                                        _alter.pronouns!,
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.7,
+                                          ),
+                                          fontSize: 14,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
                               if (_alter.isPinned)
-                                const Icon(Icons.push_pin,
-                                    color: Colors.white, size: 20),
+                                const Icon(
+                                  Icons.push_pin,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
                             ],
                           ),
                         ),
@@ -823,10 +905,7 @@ class _AlterProfilePageState extends State<AlterProfilePage>
               SliverFillRemaining(
                 child: TabBarView(
                   controller: _tabController,
-                  children: [
-                    _buildProfileTab(),
-                    _buildDetailsTab(),
-                  ],
+                  children: [_buildProfileTab(), _buildDetailsTab()],
                 ),
               ),
             ],
@@ -865,10 +944,11 @@ class _AlterProfilePageState extends State<AlterProfilePage>
 
         Widget frontingStats() {
           return FutureBuilder<List<FrontEntry>>(
-            future: (db.select(db.frontEntries)
-                  ..where((f) => f.alterId.equals(_alter.alterId))
-                  ..where((f) => f.endTime.isNotNull()))
-                .get(),
+            future:
+                (db.select(db.frontEntries)
+                      ..where((f) => f.alterId.equals(_alter.alterId))
+                      ..where((f) => f.endTime.isNotNull()))
+                    .get(),
             builder: (context, snap) {
               if (!snap.hasData || snap.data!.isEmpty) return const SizedBox();
               final entries = snap.data!;
@@ -891,9 +971,23 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _statPill(Icons.swap_horiz_outlined, '$count', 'sessions', colour),
-                        Container(width: 1, height: 32, color: a11y.dividerColor),
-                        _statPill(Icons.timer_outlined, timeStr, 'total', colour),
+                        _statPill(
+                          Icons.swap_horiz_outlined,
+                          '$count',
+                          'sessions',
+                          colour,
+                        ),
+                        Container(
+                          width: 1,
+                          height: 32,
+                          color: a11y.dividerColor,
+                        ),
+                        _statPill(
+                          Icons.timer_outlined,
+                          timeStr,
+                          'total',
+                          colour,
+                        ),
                       ],
                     ),
                   ),
@@ -908,7 +1002,8 @@ class _AlterProfilePageState extends State<AlterProfilePage>
           return FutureBuilder<List<Tag>>(
             future: _getAlterTags(),
             builder: (context, snapshot) {
-              if (!snapshot.hasData || snapshot.data!.isEmpty) return const SizedBox();
+              if (!snapshot.hasData || snapshot.data!.isEmpty)
+                return const SizedBox();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -920,13 +1015,22 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                     children: snapshot.data!.map((tag) {
                       final c = _parseColour(tag.colour);
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
-                            color: c.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: c)),
-                        child: Text(tag.name,
-                            style: TextStyle(color: c, fontWeight: FontWeight.w700)),
+                          color: c.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: c),
+                        ),
+                        child: Text(
+                          tag.name,
+                          style: TextStyle(
+                            color: c,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       );
                     }).toList(),
                   ),
@@ -941,7 +1045,8 @@ class _AlterProfilePageState extends State<AlterProfilePage>
           return FutureBuilder<Subsystem?>(
             future: _getSubsystem(),
             builder: (context, snapshot) {
-              if (!snapshot.hasData || snapshot.data == null) return const SizedBox();
+              if (!snapshot.hasData || snapshot.data == null)
+                return const SizedBox();
               final sub = snapshot.data!;
               final c = _parseColour(sub.colour);
               return Column(
@@ -950,14 +1055,26 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                   _sectionTitle('Subsystem'),
                   const SizedBox(height: 4),
                   _card(
-                    child: Row(children: [
-                      Container(
-                        width: 12, height: 12,
-                        decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(sub.name, style: TextStyle(color: a11y.primaryText, fontWeight: FontWeight.w700)),
-                    ]),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: c,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          sub.name,
+                          style: TextStyle(
+                            color: a11y.primaryText,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
                 ],
@@ -974,31 +1091,67 @@ class _AlterProfilePageState extends State<AlterProfilePage>
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [
-                    _sectionTitle('Relationships'),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => const RelationshipsPage())),
-                      child: Text('View all', style: TextStyle(color: colour, fontSize: 12)),
+                  Row(
+                    children: [
+                      _sectionTitle('Relationships'),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const RelationshipsPage(),
+                          ),
+                        ),
+                        child: Text(
+                          'View all',
+                          style: TextStyle(color: colour, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                  TextButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            DirectRelationshipsPage(memberId: _alter.alterId),
+                      ),
                     ),
-                  ]),
+                    icon: const Icon(Icons.compare_arrows),
+                    label: const Text('Direct relationships'),
+                  ),
                   const SizedBox(height: 4),
                   if (groups.isEmpty)
                     GestureDetector(
-                      onTap: () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => const RelationshipsPage())),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const RelationshipsPage(),
+                        ),
+                      ),
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         margin: const EdgeInsets.only(bottom: 16),
                         decoration: BoxDecoration(
-                            color: a11y.cardBackground,
-                            borderRadius: BorderRadius.circular(12)),
-                        child: Row(children: [
-                          Icon(Icons.add_circle_outline, color: colour, size: 16),
-                          const SizedBox(width: 8),
-                          Text('Add a relationship group', style: TextStyle(color: colour, fontSize: 13)),
-                        ]),
+                          color: a11y.cardBackground,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.add_circle_outline,
+                              color: colour,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Add a relationship group',
+                                style: TextStyle(color: colour, fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     )
                   else
@@ -1009,7 +1162,9 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                         leading = ClipOval(
                           child: Image.file(
                             File(group.avatarPath!),
-                            width: 32, height: 32, fit: BoxFit.cover,
+                            width: 32,
+                            height: 32,
+                            fit: BoxFit.cover,
                           ),
                         );
                       } else if (group.avatarUrl != null &&
@@ -1017,14 +1172,21 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                         leading = ClipOval(
                           child: CachedNetworkImage(
                             imageUrl: group.avatarUrl!,
-                            width: 32, height: 32, fit: BoxFit.cover,
+                            width: 32,
+                            height: 32,
+                            fit: BoxFit.cover,
                             placeholder: (_, __) => CircleAvatar(
-                              radius: 16, backgroundColor: colour.withValues(alpha: 0.3),
+                              radius: 16,
+                              backgroundColor: colour.withValues(alpha: 0.3),
                             ),
                             errorWidget: (_, __, ___) => CircleAvatar(
-                              radius: 16, backgroundColor: colour,
-                              child: const Icon(Icons.people_outline,
-                                  color: Colors.white, size: 16),
+                              radius: 16,
+                              backgroundColor: colour,
+                              child: const Icon(
+                                Icons.people_outline,
+                                color: Colors.white,
+                                size: 16,
+                              ),
                             ),
                           ),
                         );
@@ -1032,47 +1194,65 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                         leading = CircleAvatar(
                           radius: 16,
                           backgroundColor: colour.withValues(alpha: 0.2),
-                          child: Icon(Icons.people_outline, color: colour, size: 16),
+                          child: Icon(
+                            Icons.people_outline,
+                            color: colour,
+                            size: 16,
+                          ),
                         );
                       }
 
                       return GestureDetector(
-                        onTap: () => Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => const RelationshipsPage())),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                RelationshipGroupProfilePage(group: group),
+                          ),
+                        ),
                         child: Container(
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                              color: a11y.cardBackground,
-                              borderRadius: BorderRadius.circular(12)),
-                          child: Row(children: [
-                            leading,
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    group.name,
-                                    style: TextStyle(
+                            color: a11y.cardBackground,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              leading,
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      group.name,
+                                      style: TextStyle(
                                         color: a11y.primaryText,
                                         fontWeight: FontWeight.w600,
-                                        fontSize: 13),
-                                  ),
-                                  if (group.label != null && group.label!.isNotEmpty)
-                                    Text(
-                                      group.label!,
-                                      style: TextStyle(
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    if (group.label != null &&
+                                        group.label!.isNotEmpty)
+                                      Text(
+                                        group.label!,
+                                        style: TextStyle(
                                           color: colour,
                                           fontSize: 11,
-                                          fontWeight: FontWeight.w600),
-                                    ),
-                                ],
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            Icon(Icons.chevron_right,
-                                color: a11y.secondaryText, size: 18),
-                          ]),
+                              Icon(
+                                Icons.chevron_right,
+                                color: a11y.secondaryText,
+                                size: 18,
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     }),
@@ -1089,10 +1269,7 @@ class _AlterProfilePageState extends State<AlterProfilePage>
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  flex: 5,
-                  child: descriptionSection(),
-                ),
+                Expanded(flex: 5, child: descriptionSection()),
                 const SizedBox(width: 20),
                 Expanded(
                   flex: 4,
@@ -1101,6 +1278,32 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                     children: [
                       tagsSection(),
                       subsystemSection(),
+                      TextButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => Scaffold(
+                              appBar: AppBar(
+                                title: const Text('Member journals'),
+                              ),
+                              body: JournalPage(memberId: _alter.alterId),
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.book_outlined),
+                        label: const Text('Journals'),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                MemberFrontHistoryPage(member: _alter),
+                          ),
+                        ),
+                        icon: const Icon(Icons.history),
+                        label: const Text('Front history'),
+                      ),
                       frontingStats(),
                       relationshipsSection(),
                     ],
@@ -1118,6 +1321,30 @@ class _AlterProfilePageState extends State<AlterProfilePage>
               descriptionSection(),
               tagsSection(),
               subsystemSection(),
+              TextButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('Member journals')),
+                      body: JournalPage(memberId: _alter.alterId),
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.book_outlined),
+                label: const Text('Journals'),
+              ),
+              TextButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MemberFrontHistoryPage(member: _alter),
+                  ),
+                ),
+                icon: const Icon(Icons.history),
+                label: const Text('Front history'),
+              ),
+              frontingStats(),
               relationshipsSection(),
               const SizedBox(height: 32),
             ],
@@ -1129,7 +1356,6 @@ class _AlterProfilePageState extends State<AlterProfilePage>
 
   Widget _buildDetailsTab() {
     return FutureBuilder<List<CustomField>>(
-      key: ValueKey(_detailsRebuildKey),
       future: _getCustomFields(),
       builder: (context, snapshot) {
         final a11y = context.watch<AccessibilityService>();
@@ -1142,94 +1368,123 @@ class _AlterProfilePageState extends State<AlterProfilePage>
         final privateFields = fields.where((f) => f.isPrivate).toList();
 
         return SingleChildScrollView(
+          key: PageStorageKey('member-details-${_alter.alterId}'),
+          controller: _detailsScrollController,
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _sectionTitle('Details'),
-                FutureBuilder<List<CustomField>>(
-                  key: ValueKey(_detailsRebuildKey),
-                  future: _getUnusedGlobalFields(),
-                  builder: (context, unusedSnap) {
-                    final unused = unusedSnap.data ?? [];
-                    if (unused.isEmpty) return const SizedBox();
-                    return IconButton(
-                      icon: Icon(Icons.add_circle_outline, color: colour, size: 20),
-                      tooltip: 'Add field',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => _showAddFieldSheet(unused, a11y),
-                    );
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _sectionTitle('Details'),
+                  FutureBuilder<List<CustomField>>(
+                    key: ValueKey(_detailsRebuildKey),
+                    future: _getUnusedGlobalFields(),
+                    builder: (context, unusedSnap) {
+                      final unused = unusedSnap.data ?? [];
+                      if (unused.isEmpty) return const SizedBox();
+                      return IconButton(
+                        icon: Icon(
+                          Icons.add_circle_outline,
+                          color: colour,
+                          size: 20,
+                        ),
+                        tooltip: 'Add field',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () => _showAddFieldSheet(unused, a11y),
+                      );
+                    },
+                  ),
+                ],
+              ),
+
+              if (fields.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  decoration: BoxDecoration(
+                    color: a11y.cardBackground,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.text_fields_outlined,
+                        color: a11y.secondaryText,
+                        size: 48,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'No fields added yet.',
+                        style: TextStyle(color: a11y.secondaryText),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Tap + to add fields from Settings',
+                        style: TextStyle(
+                          color: a11y.secondaryText,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              if (publicFields.isNotEmpty) ...[
+                ReorderableListView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  onReorder: (oldIndex, newIndex) async {
+                    if (newIndex > oldIndex) newIndex--;
+                    final updated = List<CustomField>.from(publicFields);
+                    final item = updated.removeAt(oldIndex);
+                    updated.insert(newIndex, item);
+                    await _reorderFields([...updated, ...privateFields]);
+                    setState(() => _detailsRebuildKey++);
                   },
+                  children: publicFields
+                      .map(
+                        (f) => Container(
+                          key: ValueKey(f.fieldId),
+                          child: _fieldCard(f),
+                        ),
+                      )
+                      .toList(),
                 ),
+                const SizedBox(height: 16),
               ],
-            ),
 
-            if (fields.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                decoration: BoxDecoration(
-                  color: a11y.cardBackground,
-                  borderRadius: BorderRadius.circular(16),
+              if (privateFields.isNotEmpty) ...[
+                _sectionTitleWithIcon('Private Details', Icons.lock_outline),
+                ReorderableListView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  onReorder: (oldIndex, newIndex) async {
+                    if (newIndex > oldIndex) newIndex--;
+                    final updated = List<CustomField>.from(privateFields);
+                    final item = updated.removeAt(oldIndex);
+                    updated.insert(newIndex, item);
+                    await _reorderFields([...publicFields, ...updated]);
+                    setState(() => _detailsRebuildKey++);
+                  },
+                  children: privateFields
+                      .map(
+                        (f) => Container(
+                          key: ValueKey(f.fieldId),
+                          child: _fieldCard(f),
+                        ),
+                      )
+                      .toList(),
                 ),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.text_fields_outlined, color: a11y.secondaryText, size: 48),
-                  const SizedBox(height: 12),
-                  Text('No fields added yet.', style: TextStyle(color: a11y.secondaryText)),
-                  const SizedBox(height: 4),
-                  Text('Tap + to add fields from Settings',
-                      style: TextStyle(color: a11y.secondaryText, fontSize: 12)),
-                ]),
-              ),
-
-            if (publicFields.isNotEmpty) ...[
-              ReorderableListView(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                onReorder: (oldIndex, newIndex) async {
-                  if (newIndex > oldIndex) newIndex--;
-                  final updated = List<CustomField>.from(publicFields);
-                  final item = updated.removeAt(oldIndex);
-                  updated.insert(newIndex, item);
-                  await _reorderFields([...updated, ...privateFields]);
-                  setState(() => _detailsRebuildKey++);
-                },
-                children: publicFields.map((f) => Container(
-                  key: ValueKey(f.fieldId),
-                  child: _fieldCard(f),
-                )).toList(),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+              ],
+              const SizedBox(height: 32),
             ],
-
-            if (privateFields.isNotEmpty) ...[
-              _sectionTitleWithIcon('Private Details', Icons.lock_outline),
-              ReorderableListView(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                onReorder: (oldIndex, newIndex) async {
-                  if (newIndex > oldIndex) newIndex--;
-                  final updated = List<CustomField>.from(privateFields);
-                  final item = updated.removeAt(oldIndex);
-                  updated.insert(newIndex, item);
-                  await _reorderFields([...publicFields, ...updated]);
-                  setState(() => _detailsRebuildKey++);
-                },
-                children: privateFields.map((f) => Container(
-                  key: ValueKey(f.fieldId),
-                  child: _fieldCard(f),
-                )).toList(),
-              ),
-              const SizedBox(height: 16),
-            ],
-            const SizedBox(height: 32),
-          ],
-        )
-      );
+          ),
+        );
       },
     );
   }
@@ -1241,32 +1496,52 @@ class _AlterProfilePageState extends State<AlterProfilePage>
       isScrollControlled: true,
       backgroundColor: a11y.cardBackground,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           final query = searchController.text.toLowerCase();
           final filtered = query.isEmpty
               ? unused
-              : unused.where((f) => f.fieldName.toLowerCase().contains(query)).toList();
+              : unused
+                    .where((f) => f.fieldName.toLowerCase().contains(query))
+                    .toList();
           return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const SizedBox(height: 12),
-                Container(width: 40, height: 4,
-                    decoration: BoxDecoration(
-                        color: a11y.dividerColor,
-                        borderRadius: BorderRadius.circular(2))),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: a11y.dividerColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Text('Add Field',
-                      style: TextStyle(color: a11y.primaryText,
-                          fontWeight: FontWeight.w700, fontSize: 16)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    'Add Field',
+                    style: TextStyle(
+                      color: a11y.primaryText,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                    ),
+                  ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: TextField(
                     controller: searchController,
                     autofocus: true,
@@ -1279,34 +1554,54 @@ class _AlterProfilePageState extends State<AlterProfilePage>
                       filled: true,
                       fillColor: a11y.cardBackground2,
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none),
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
                 ),
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(ctx).size.height * 0.45),
+                    maxHeight: MediaQuery.of(ctx).size.height * 0.45,
+                  ),
                   child: filtered.isEmpty
                       ? Padding(
                           padding: const EdgeInsets.all(24),
-                          child: Text('No fields found.',
-                              style: TextStyle(color: a11y.secondaryText)),
+                          child: Text(
+                            'No fields found.',
+                            style: TextStyle(color: a11y.secondaryText),
+                          ),
                         )
                       : ListView(
                           shrinkWrap: true,
-                          children: filtered.map((field) => ListTile(
-                            leading: Icon(_fieldTypeIcon(field.fieldType), color: _colour, size: 20),
-                            title: Text(field.fieldName,
-                                style: TextStyle(color: a11y.primaryText)),
-                            subtitle: field.isPrivate
-                                ? Text('Private', style: TextStyle(color: a11y.secondaryText, fontSize: 11))
-                                : null,
-                            onTap: () async {
-                              Navigator.pop(ctx);
-                              await _addFieldToAlter(field);
-                            },
-                          )).toList(),
+                          children: filtered
+                              .map(
+                                (field) => ListTile(
+                                  leading: Icon(
+                                    _fieldTypeIcon(field.fieldType),
+                                    color: _colour,
+                                    size: 20,
+                                  ),
+                                  title: Text(
+                                    field.fieldName,
+                                    style: TextStyle(color: a11y.primaryText),
+                                  ),
+                                  subtitle: field.isPrivate
+                                      ? Text(
+                                          'Private',
+                                          style: TextStyle(
+                                            color: a11y.secondaryText,
+                                            fontSize: 11,
+                                          ),
+                                        )
+                                      : null,
+                                  onTap: () async {
+                                    Navigator.pop(ctx);
+                                    await _addFieldToAlter(field);
+                                  },
+                                ),
+                              )
+                              .toList(),
                         ),
                 ),
                 const SizedBox(height: 16),
@@ -1325,52 +1620,64 @@ class _AlterProfilePageState extends State<AlterProfilePage>
       children: [
         Icon(icon, color: colour, size: 18),
         const SizedBox(height: 4),
-        Text(value, style: TextStyle(color: a11y.primaryText, fontWeight: FontWeight.w800, fontSize: 15)),
+        Text(
+          value,
+          style: TextStyle(
+            color: a11y.primaryText,
+            fontWeight: FontWeight.w800,
+            fontSize: 15,
+          ),
+        ),
         Text(label, style: TextStyle(color: a11y.secondaryText, fontSize: 11)),
       ],
     );
   }
 
   Widget _sectionTitle(String title) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(title,
-            style: TextStyle(
-                color: _colour,
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
-                letterSpacing: 1.2)),
-      );
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      title,
+      style: TextStyle(
+        color: _colour,
+        fontWeight: FontWeight.w800,
+        fontSize: 13,
+        letterSpacing: 1.2,
+      ),
+    ),
+  );
 
   Widget _sectionTitleWithIcon(String title, IconData icon) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(
-          children: [
-            Icon(icon, color: _colour, size: 14),
-            const SizedBox(width: 6),
-            Text(title,
-                style: TextStyle(
-                    color: _colour,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                    letterSpacing: 1.2)),
-          ],
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      children: [
+        Icon(icon, color: _colour, size: 14),
+        const SizedBox(width: 6),
+        Text(
+          title,
+          style: TextStyle(
+            color: _colour,
+            fontWeight: FontWeight.w800,
+            fontSize: 13,
+            letterSpacing: 1.2,
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
   Widget _card({required Widget child, EdgeInsets? margin}) {
     final a11y = context.read<AccessibilityService>();
     return Container(
-        margin: margin ?? const EdgeInsets.only(bottom: 0),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: a11y.cardBackground,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: child,
-      );
+      margin: margin ?? const EdgeInsets.only(bottom: 0),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: a11y.cardBackground,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: child,
+    );
   }
 }
-
 
 class _ImageSourceSheet extends StatefulWidget {
   final Future<void> Function() onGallery;
@@ -1412,11 +1719,14 @@ class _ImageSourceSheetState extends State<_ImageSourceSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Set Image',
-              style: TextStyle(
-                  color: a11y.primaryText,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800)),
+          Text(
+            'Set Image',
+            style: TextStyle(
+              color: a11y.primaryText,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 20),
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -1428,11 +1738,17 @@ class _ImageSourceSheetState extends State<_ImageSourceSheet> {
               ),
               child: Icon(Icons.photo_library_outlined, color: colour),
             ),
-            title: Text('Choose from gallery',
-                style: TextStyle(
-                    color: a11y.primaryText, fontWeight: FontWeight.w600)),
-            subtitle: Text('Supports GIF, PNG, JPG',
-                style: TextStyle(color: a11y.secondaryText, fontSize: 12)),
+            title: Text(
+              'Choose from gallery',
+              style: TextStyle(
+                color: a11y.primaryText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              'Supports GIF, PNG, JPG',
+              style: TextStyle(color: a11y.secondaryText, fontSize: 12),
+            ),
             onTap: () async {
               Navigator.pop(context);
               await widget.onGallery();
@@ -1440,11 +1756,15 @@ class _ImageSourceSheetState extends State<_ImageSourceSheet> {
           ),
           Divider(color: a11y.dividerColor),
           const SizedBox(height: 4),
-          Text('Or paste any image URL or share link',
-              style: TextStyle(color: a11y.secondaryText, fontSize: 13)),
+          Text(
+            'Or paste any image URL or share link',
+            style: TextStyle(color: a11y.secondaryText, fontSize: 13),
+          ),
           const SizedBox(height: 2),
-          Text('Pinterest, Tumblr, short links all work!',
-              style: TextStyle(color: a11y.secondaryText, fontSize: 11)),
+          Text(
+            'Pinterest, Tumblr, short links all work!',
+            style: TextStyle(color: a11y.secondaryText, fontSize: 11),
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: _urlController,
@@ -1476,8 +1796,8 @@ class _ImageSourceSheetState extends State<_ImageSourceSheet> {
                       final raw = _urlController.text.trim();
                       if (raw.isEmpty) return;
                       setState(() => _isResolving = true);
-                      final resolved =
-                          await UrlResolverService.instance.resolve(raw);
+                      final resolved = await UrlResolverService.instance
+                          .resolve(raw);
                       if (mounted) Navigator.pop(context);
                       await widget.onUrl(resolved);
                     },
@@ -1486,17 +1806,22 @@ class _ImageSourceSheetState extends State<_ImageSourceSheet> {
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: _isResolving
                   ? const SizedBox(
                       height: 18,
                       width: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
-                  : const Text('Use URL',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  : const Text(
+                      'Use URL',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
             ),
           ),
         ],

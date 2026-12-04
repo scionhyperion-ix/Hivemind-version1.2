@@ -32,8 +32,7 @@ class _LocalImagesSettingsPageState extends State<LocalImagesSettingsPage> {
     });
   }
 
-  int get _totalBytes =>
-      _images?.fold<int>(0, (sum, i) => sum + i.bytes) ?? 0;
+  int get _totalBytes => _images?.fold<int>(0, (sum, i) => sum + i.bytes) ?? 0;
 
   String _formatBytes(int bytes) {
     if (bytes >= 1024 * 1024) {
@@ -43,13 +42,14 @@ class _LocalImagesSettingsPageState extends State<LocalImagesSettingsPage> {
   }
 
   Future<void> _confirmDelete(
-      AccessibilityService a11y, MarkdownImageInfo image) async {
+    AccessibilityService a11y,
+    MarkdownImageInfo image,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: a11y.cardBackground,
-        title: Text('Delete image?',
-            style: TextStyle(color: a11y.primaryText)),
+        title: Text('Delete image?', style: TextStyle(color: a11y.primaryText)),
         content: Text(
           'This frees up the slot, but anywhere this image was inserted '
           'will show as missing afterwards.',
@@ -62,8 +62,10 @@ class _LocalImagesSettingsPageState extends State<LocalImagesSettingsPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete',
-                style: TextStyle(color: Color(0xFFFF6B6B))),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Color(0xFFFF6B6B)),
+            ),
           ),
         ],
       ),
@@ -77,9 +79,9 @@ class _LocalImagesSettingsPageState extends State<LocalImagesSettingsPage> {
     final result = await ImageService.instance.pickAndSaveMarkdownImage();
     if (!mounted || result.isCancelled) return;
     if (result.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.error!)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(result.error!)));
       return;
     }
     _load();
@@ -97,8 +99,10 @@ class _LocalImagesSettingsPageState extends State<LocalImagesSettingsPage> {
       floatingActionButton: FloatingActionButton(
         onPressed: _addImage,
         backgroundColor: a11y.primaryColor,
-        child: const Icon(Icons.add_photo_alternate_outlined,
-            color: Colors.white),
+        child: const Icon(
+          Icons.add_photo_alternate_outlined,
+          color: Colors.white,
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -122,24 +126,32 @@ class _LocalImagesSettingsPageState extends State<LocalImagesSettingsPage> {
                             color: a11y.primaryColor.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Icon(Icons.image_outlined,
-                              color: a11y.primaryColor, size: 20),
+                          child: Icon(
+                            Icons.image_outlined,
+                            color: a11y.primaryColor,
+                            size: 20,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('$count / $max slots used',
-                                  style: TextStyle(
-                                      color: a11y.primaryText,
-                                      fontWeight: FontWeight.w700)),
+                              Text(
+                                '$count / $max slots used',
+                                style: TextStyle(
+                                  color: a11y.primaryText,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                               const SizedBox(height: 2),
                               Text(
                                 '${_formatBytes(_totalBytes)} used on this '
                                 'device',
                                 style: TextStyle(
-                                    color: a11y.secondaryText, fontSize: 12),
+                                  color: a11y.secondaryText,
+                                  fontSize: 12,
+                                ),
                               ),
                             ],
                           ),
@@ -156,8 +168,7 @@ class _LocalImagesSettingsPageState extends State<LocalImagesSettingsPage> {
                       'device. Each is capped at '
                       '${ImageService.maxMarkdownImageBytes ~/ (1024 * 1024)}'
                       'MB, with up to $max stored locally.',
-                      style: TextStyle(
-                          color: a11y.secondaryText, fontSize: 12),
+                      style: TextStyle(color: a11y.secondaryText, fontSize: 12),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -177,11 +188,11 @@ class _LocalImagesSettingsPageState extends State<LocalImagesSettingsPage> {
                       physics: const NeverScrollableScrollPhysics(),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        crossAxisSpacing: 8,
-                        mainAxisSpacing: 8,
-                        childAspectRatio: 0.85,
-                      ),
+                            crossAxisCount: 3,
+                            crossAxisSpacing: 8,
+                            mainAxisSpacing: 8,
+                            childAspectRatio: 0.85,
+                          ),
                       itemCount: count,
                       itemBuilder: (context, index) {
                         final image = _images![index];
@@ -229,8 +240,10 @@ class _ImageTile extends StatelessWidget {
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => Container(
                       color: a11y.cardBackground2,
-                      child: Icon(Icons.broken_image_outlined,
-                          color: a11y.secondaryText),
+                      child: Icon(
+                        Icons.broken_image_outlined,
+                        color: a11y.secondaryText,
+                      ),
                     ),
                   ),
                 ),
@@ -247,8 +260,11 @@ class _ImageTile extends StatelessWidget {
                       color: Colors.black54,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.close,
-                        size: 14, color: Colors.white),
+                    child: const Icon(
+                      Icons.close,
+                      size: 14,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),

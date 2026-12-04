@@ -68,11 +68,13 @@ class ImageService {
     await for (final entity in dir.list()) {
       if (entity is! File) continue;
       final stat = await entity.stat();
-      infos.add(MarkdownImageInfo(
-        path: entity.path,
-        bytes: stat.size,
-        modified: stat.modified,
-      ));
+      infos.add(
+        MarkdownImageInfo(
+          path: entity.path,
+          bytes: stat.size,
+          modified: stat.modified,
+        ),
+      );
     }
     infos.sort((a, b) => b.modified.compareTo(a.modified));
     return infos;
@@ -109,8 +111,7 @@ class ImageService {
     }
 
     try {
-      final savedPath =
-          await _resizeAndSave(bytes, hash, sourceFile.path);
+      final savedPath = await _resizeAndSave(bytes, hash, sourceFile.path);
       return MarkdownImageResult.success(savedPath);
     } catch (_) {
       return MarkdownImageResult.error('Couldn\'t process that image.');
@@ -137,7 +138,10 @@ class ImageService {
   }
 
   Future<String> _resizeAndSave(
-      List<int> sourceBytes, String hash, String originalPath) async {
+    List<int> sourceBytes,
+    String hash,
+    String originalPath,
+  ) async {
     final decoded = img.decodeImage(Uint8List.fromList(sourceBytes));
     final dir = await _markdownImagesDir();
 
@@ -168,9 +172,7 @@ class ImageService {
     BuildContext? context,
     double? cropAspectRatio,
   }) async {
-    final picked = await _picker.pickMedia(
-      imageQuality: 100,
-    );
+    final picked = await _picker.pickMedia(imageQuality: 100);
     if (picked == null) return null;
 
     var sourcePath = picked.path;
@@ -196,8 +198,9 @@ class ImageService {
     if (!await saveDir.exists()) await saveDir.create(recursive: true);
 
     final fileName = '${DateTime.now().millisecondsSinceEpoch}$ext';
-    final savedFile =
-        await File(sourcePath).copy(p.join(saveDir.path, fileName));
+    final savedFile = await File(
+      sourcePath,
+    ).copy(p.join(saveDir.path, fileName));
     return savedFile.path;
   }
 

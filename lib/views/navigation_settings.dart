@@ -11,9 +11,7 @@ class NavigationSettingsPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: a11y.scaffoldBackground,
-      appBar: AppBar(
-        title: const Text('Navigation'),
-      ),
+      appBar: AppBar(title: const Text('Navigation')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -23,9 +21,13 @@ class NavigationSettingsPage extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
             ),
             child: SwitchListTile(
-              title: Text('Open menu on back press',
-                  style: TextStyle(
-                      color: a11y.primaryText, fontWeight: FontWeight.w500)),
+              title: Text(
+                'Open menu on back press',
+                style: TextStyle(
+                  color: a11y.primaryText,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
               subtitle: Text(
                 'First back press opens the More menu instead of closing '
                 'the app. Press back again to exit.',

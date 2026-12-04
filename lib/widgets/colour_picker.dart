@@ -16,17 +16,18 @@ Future<Color?> showCustomColourPicker(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (context) => _ColourPickerSheet(
-      currentColour: currentColour,
-      presets: presets,
-    ),
+    builder: (context) =>
+        _ColourPickerSheet(currentColour: currentColour, presets: presets),
   );
 }
 
 class _ColourPickerSheet extends StatefulWidget {
   final Color currentColour;
   final List<Color> presets;
-  const _ColourPickerSheet({required this.currentColour, required this.presets});
+  const _ColourPickerSheet({
+    required this.currentColour,
+    required this.presets,
+  });
 
   @override
   State<_ColourPickerSheet> createState() => _ColourPickerSheetState();
@@ -99,13 +100,14 @@ class _ColourPickerSheetState extends State<_ColourPickerSheet> {
     return Theme(
       data: Theme.of(context).copyWith(
         brightness: brightness,
-        colorScheme: (isLight ? const ColorScheme.light() : const ColorScheme.dark())
-            .copyWith(
-          surface: a11y.cardBackground,
-          onSurface: a11y.primaryText,
-          primary: _selected,
-          onPrimary: Colors.white,
-        ),
+        colorScheme:
+            (isLight ? const ColorScheme.light() : const ColorScheme.dark())
+                .copyWith(
+                  surface: a11y.cardBackground,
+                  onSurface: a11y.primaryText,
+                  primary: _selected,
+                  onPrimary: Colors.white,
+                ),
       ),
       child: Padding(
         padding: EdgeInsets.only(
@@ -150,10 +152,12 @@ class _ColourPickerSheetState extends State<_ColourPickerSheet> {
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   trackHeight: 12,
-                  thumbShape:
-                      const RoundSliderThumbShape(enabledThumbRadius: 10),
-                  overlayShape:
-                      const RoundSliderOverlayShape(overlayRadius: 18),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 10,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 18,
+                  ),
                   trackShape: _HueTrackShape(),
                   thumbColor: Colors.white,
                   overlayColor: Colors.white24,
@@ -174,10 +178,12 @@ class _ColourPickerSheetState extends State<_ColourPickerSheet> {
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   trackHeight: 12,
-                  thumbShape:
-                      const RoundSliderThumbShape(enabledThumbRadius: 10),
-                  overlayShape:
-                      const RoundSliderOverlayShape(overlayRadius: 18),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 10,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 18,
+                  ),
                   trackShape: _SatTrackShape(hue: _hue, val: _val),
                   thumbColor: Colors.white,
                   overlayColor: Colors.white24,
@@ -198,10 +204,12 @@ class _ColourPickerSheetState extends State<_ColourPickerSheet> {
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   trackHeight: 12,
-                  thumbShape:
-                      const RoundSliderThumbShape(enabledThumbRadius: 10),
-                  overlayShape:
-                      const RoundSliderOverlayShape(overlayRadius: 18),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 10,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 18,
+                  ),
                   trackShape: _ValTrackShape(hue: _hue, sat: _sat),
                   thumbColor: Colors.white,
                   overlayColor: Colors.white24,
@@ -242,7 +250,8 @@ class _ColourPickerSheetState extends State<_ColourPickerSheet> {
                       ),
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(
-                            RegExp(r'[0-9a-fA-F#]')),
+                          RegExp(r'[0-9a-fA-F#]'),
+                        ),
                         LengthLimitingTextInputFormatter(7),
                       ],
                       decoration: InputDecoration(
@@ -307,16 +316,18 @@ class _ColourPickerSheetState extends State<_ColourPickerSheet> {
                                   BoxShadow(
                                     color: c.withValues(alpha: 0.5),
                                     blurRadius: 6,
-                                  )
+                                  ),
                                 ]
                               : null,
                         ),
                         child: isSelected
-                            ? Icon(Icons.check,
+                            ? Icon(
+                                Icons.check,
                                 color: a11y.primaryText.computeLuminance() > 0.5
                                     ? Colors.black
                                     : Colors.white,
-                                size: 16)
+                                size: 16,
+                              )
                             : null,
                       ),
                     );
@@ -336,10 +347,13 @@ class _ColourPickerSheetState extends State<_ColourPickerSheet> {
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                  child: const Text('Select Colour',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: const Text(
+                    'Select Colour',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -351,12 +365,12 @@ class _ColourPickerSheetState extends State<_ColourPickerSheet> {
   }
 
   Widget _sliderLabel(String label, AccessibilityService a11y) => Padding(
-        padding: const EdgeInsets.only(bottom: 2),
-        child: Text(
-          label,
-          style: TextStyle(color: a11y.secondaryText, fontSize: 11),
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 2),
+    child: Text(
+      label,
+      style: TextStyle(color: a11y.secondaryText, fontSize: 11),
+    ),
+  );
 }
 
 // ── Custom gradient track shapes ───────────────────────────────────────────
@@ -373,7 +387,11 @@ class _HueTrackShape extends SliderTrackShape {
     final trackHeight = sliderTheme.trackHeight ?? 4;
     final trackTop = offset.dy + (parentBox.size.height - trackHeight) / 2;
     return Rect.fromLTWH(
-        offset.dx + 10, trackTop, parentBox.size.width - 20, trackHeight);
+      offset.dx + 10,
+      trackTop,
+      parentBox.size.width - 20,
+      trackHeight,
+    );
   }
 
   @override
@@ -390,14 +408,21 @@ class _HueTrackShape extends SliderTrackShape {
     required TextDirection textDirection,
   }) {
     final rect = getPreferredRect(
-        parentBox: parentBox, offset: offset, sliderTheme: sliderTheme);
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+    );
     final paint = Paint()
-      ..shader = LinearGradient(colors: [
-        for (int i = 0; i <= 360; i += 30)
-          HSVColor.fromAHSV(1, i.toDouble(), 1, 1).toColor(),
-      ]).createShader(rect);
+      ..shader = LinearGradient(
+        colors: [
+          for (int i = 0; i <= 360; i += 30)
+            HSVColor.fromAHSV(1, i.toDouble(), 1, 1).toColor(),
+        ],
+      ).createShader(rect);
     context.canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(6)), paint);
+      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+      paint,
+    );
   }
 }
 
@@ -417,7 +442,11 @@ class _SatTrackShape extends SliderTrackShape {
     final trackHeight = sliderTheme.trackHeight ?? 4;
     final trackTop = offset.dy + (parentBox.size.height - trackHeight) / 2;
     return Rect.fromLTWH(
-        offset.dx + 10, trackTop, parentBox.size.width - 20, trackHeight);
+      offset.dx + 10,
+      trackTop,
+      parentBox.size.width - 20,
+      trackHeight,
+    );
   }
 
   @override
@@ -434,14 +463,21 @@ class _SatTrackShape extends SliderTrackShape {
     required TextDirection textDirection,
   }) {
     final rect = getPreferredRect(
-        parentBox: parentBox, offset: offset, sliderTheme: sliderTheme);
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+    );
     final paint = Paint()
-      ..shader = LinearGradient(colors: [
-        HSVColor.fromAHSV(1, hue, 0, val).toColor(),
-        HSVColor.fromAHSV(1, hue, 1, val).toColor(),
-      ]).createShader(rect);
+      ..shader = LinearGradient(
+        colors: [
+          HSVColor.fromAHSV(1, hue, 0, val).toColor(),
+          HSVColor.fromAHSV(1, hue, 1, val).toColor(),
+        ],
+      ).createShader(rect);
     context.canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(6)), paint);
+      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+      paint,
+    );
   }
 }
 
@@ -461,7 +497,11 @@ class _ValTrackShape extends SliderTrackShape {
     final trackHeight = sliderTheme.trackHeight ?? 4;
     final trackTop = offset.dy + (parentBox.size.height - trackHeight) / 2;
     return Rect.fromLTWH(
-        offset.dx + 10, trackTop, parentBox.size.width - 20, trackHeight);
+      offset.dx + 10,
+      trackTop,
+      parentBox.size.width - 20,
+      trackHeight,
+    );
   }
 
   @override
@@ -478,13 +518,17 @@ class _ValTrackShape extends SliderTrackShape {
     required TextDirection textDirection,
   }) {
     final rect = getPreferredRect(
-        parentBox: parentBox, offset: offset, sliderTheme: sliderTheme);
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+    );
     final paint = Paint()
-      ..shader = LinearGradient(colors: [
-        Colors.black,
-        HSVColor.fromAHSV(1, hue, sat, 1).toColor(),
-      ]).createShader(rect);
+      ..shader = LinearGradient(
+        colors: [Colors.black, HSVColor.fromAHSV(1, hue, sat, 1).toColor()],
+      ).createShader(rect);
     context.canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(6)), paint);
+      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+      paint,
+    );
   }
 }

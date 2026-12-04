@@ -28,19 +28,32 @@ Future<AlterTemplate> saveTemplateFromAlter({
   required String? role,
 }) async {
   // Grab this alter's custom fields
-  final fields = await (db.select(db.customFields)
-        ..where((cf) => cf.alterId.equals(alter.alterId)))
-      .get();
+  final fields =
+      await (db.select(db.customFields)
+            ..where((cf) => cf.alterId.equals(alter.alterId))
+            ..orderBy([
+              (cf) => OrderingTerm.asc(cf.sortOrder),
+              (cf) => OrderingTerm.asc(cf.fieldId),
+            ]))
+          .get();
 
-  final fieldJson = jsonEncode(fields
-      .map((f) => {
+  final fieldJson = jsonEncode(
+    fields
+        .map(
+          (f) => {
             'fieldName': f.fieldName,
+            'fieldValue': f.fieldValue,
+            'sortOrder': f.sortOrder,
             'fieldType': f.fieldType,
             'isPrivate': f.isPrivate,
-          })
-      .toList());
+          },
+        )
+        .toList(),
+  );
 
-  final id = await db.into(db.alterTemplates).insert(
+  final id = await db
+      .into(db.alterTemplates)
+      .insert(
         AlterTemplatesCompanion(
           templateName: Value(templateName),
           role: Value(role),
@@ -51,26 +64,27 @@ Future<AlterTemplate> saveTemplateFromAlter({
         ),
       );
 
-  return await (db.select(db.alterTemplates)
-        ..where((t) => t.templateId.equals(id)))
-      .getSingle();
+  return await (db.select(
+    db.alterTemplates,
+  )..where((t) => t.templateId.equals(id))).getSingle();
 }
 
 List<Map<String, dynamic>> parseTemplateFields(AlterTemplate template) {
   if (template.customFieldsJson == null) return [];
   try {
     return List<Map<String, dynamic>>.from(
-        jsonDecode(template.customFieldsJson!));
+      jsonDecode(template.customFieldsJson!),
+    );
   } catch (_) {
     return [];
   }
 }
 
 // ── Save-as-template bottom sheet ──────────────────────────────────────────
-Future<void> showSaveTemplateSheet(
-    BuildContext context, Alter alter) async {
+Future<void> showSaveTemplateSheet(BuildContext context, Alter alter) async {
   final nameController = TextEditingController(
-      text: alter.displayName ?? alter.name);
+    text: alter.displayName ?? alter.name,
+  );
   String? selectedRole;
 
   await showModalBottomSheet(
@@ -98,31 +112,43 @@ Future<void> showSaveTemplateSheet(
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AccessibilityService.instance.secondaryText.withValues(alpha: 0.6),
+                  color: AccessibilityService.instance.secondaryText.withValues(
+                    alpha: 0.6,
+                  ),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: 16),
-             Text('Save as Template',
-                style: TextStyle(
-                    color: AccessibilityService.instance.primaryText,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800)),
+            Text(
+              'Save as Template',
+              style: TextStyle(
+                color: AccessibilityService.instance.primaryText,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             const SizedBox(height: 4),
-             Text(
-              'Saves pronouns, description, colour & custom fields.',
-              style: TextStyle(color: AccessibilityService.instance.secondaryText, fontSize: 12),
+            Text(
+              'Saves pronouns, description, colour and custom fields, including their values and privacy settings.',
+              style: TextStyle(
+                color: AccessibilityService.instance.secondaryText,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 20),
             // Template name
             TextField(
               controller: nameController,
               onChanged: (_) => setSheet(() {}),
-              style: TextStyle(color: AccessibilityService.instance.primaryText),
+              style: TextStyle(
+                color: AccessibilityService.instance.primaryText,
+              ),
               decoration: InputDecoration(
                 labelText: 'Template Name *',
-                labelStyle: TextStyle(color: AccessibilityService.instance.secondaryText),
+                labelStyle: TextStyle(
+                  color: AccessibilityService.instance.secondaryText,
+                ),
                 filled: true,
                 fillColor: AccessibilityService.instance.cardBackground2,
                 border: OutlineInputBorder(
@@ -131,14 +157,20 @@ Future<void> showSaveTemplateSheet(
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AccessibilityService.instance.primaryColor),
+                  borderSide: BorderSide(
+                    color: AccessibilityService.instance.primaryColor,
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 16),
             // Role picker
-             Text('Role / Type',
-                style: TextStyle(color: AccessibilityService.instance.secondaryText)),
+            Text(
+              'Role / Type',
+              style: TextStyle(
+                color: AccessibilityService.instance.secondaryText,
+              ),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -146,15 +178,18 @@ Future<void> showSaveTemplateSheet(
               children: kAlterRoles.map((role) {
                 final isSelected = selectedRole == role;
                 return GestureDetector(
-                  onTap: () => setSheet(() =>
-                      selectedRole = isSelected ? null : role),
+                  onTap: () =>
+                      setSheet(() => selectedRole = isSelected ? null : role),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AccessibilityService.instance.primaryColor.withValues(alpha: 0.3)
+                          ? AccessibilityService.instance.primaryColor
+                                .withValues(alpha: 0.3)
                           : AccessibilityService.instance.cardBackground2,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
@@ -197,11 +232,13 @@ Future<void> showSaveTemplateSheet(
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                  'Template "${nameController.text.trim()}" saved!'),
+                                'Template "${nameController.text.trim()}" saved!',
+                              ),
                               backgroundColor: const Color(0xFF2ECC71),
                               behavior: SnackBarBehavior.floating,
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12)),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
                           );
                         }
@@ -211,10 +248,13 @@ Future<void> showSaveTemplateSheet(
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                child: const Text('Save Template',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                child: const Text(
+                  'Save Template',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
           ],
@@ -226,9 +266,9 @@ Future<void> showSaveTemplateSheet(
 
 // ── Use-template picker sheet ──────────────────────────────────────────────
 Future<AlterTemplate?> showTemplatePicker(BuildContext context) async {
-  final templates = await (db.select(db.alterTemplates)
-        ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
-      .get();
+  final templates = await (db.select(
+    db.alterTemplates,
+  )..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).get();
 
   if (!context.mounted) return null;
 
@@ -236,10 +276,10 @@ Future<AlterTemplate?> showTemplatePicker(BuildContext context) async {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Text(
-            'No templates yet save one from an existing member first.'),
+          'No templates yet save one from an existing member first.',
+        ),
         behavior: SnackBarBehavior.floating,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
     return null;
@@ -280,8 +320,10 @@ class _TemplatePickerSheetState extends State<_TemplatePickerSheet> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: AccessibilityService.instance.cardBackground,
-        title:  Text('Delete Template',
-            style: TextStyle(color: AccessibilityService.instance.primaryText)),
+        title: Text(
+          'Delete Template',
+          style: TextStyle(color: AccessibilityService.instance.primaryText),
+        ),
         content: Text(
           'Delete "${template.templateName}"?',
           style: TextStyle(color: AccessibilityService.instance.secondaryText),
@@ -289,21 +331,27 @@ class _TemplatePickerSheetState extends State<_TemplatePickerSheet> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child:  Text('Cancel',
-                style: TextStyle(color: AccessibilityService.instance.secondaryText)),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: AccessibilityService.instance.secondaryText,
+              ),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete',
-                style: TextStyle(color: Color(0xFFFF6B6B))),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Color(0xFFFF6B6B)),
+            ),
           ),
         ],
       ),
     );
     if (confirm == true) {
-      await (db.delete(db.alterTemplates)
-            ..where((t) => t.templateId.equals(template.templateId)))
-          .go();
+      await (db.delete(
+        db.alterTemplates,
+      )..where((t) => t.templateId.equals(template.templateId))).go();
       if (mounted) setState(() {});
     }
   }
@@ -311,9 +359,11 @@ class _TemplatePickerSheetState extends State<_TemplatePickerSheet> {
   @override
   Widget build(BuildContext context) {
     final filtered = widget.templates
-        .where((t) =>
-            t.templateName.toLowerCase().contains(_filter.toLowerCase()) ||
-            (t.role?.toLowerCase().contains(_filter.toLowerCase()) ?? false))
+        .where(
+          (t) =>
+              t.templateName.toLowerCase().contains(_filter.toLowerCase()) ||
+              (t.role?.toLowerCase().contains(_filter.toLowerCase()) ?? false),
+        )
         .toList();
 
     return Padding(
@@ -328,17 +378,22 @@ class _TemplatePickerSheetState extends State<_TemplatePickerSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: AccessibilityService.instance.secondaryText.withValues(alpha: 0.6),
+                color: AccessibilityService.instance.secondaryText.withValues(
+                  alpha: 0.6,
+                ),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
           const SizedBox(height: 16),
-           Text('Use a Template',
-              style: TextStyle(
-                  color: AccessibilityService.instance.primaryText,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800)),
+          Text(
+            'Use a Template',
+            style: TextStyle(
+              color: AccessibilityService.instance.primaryText,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 12),
           // Search
           TextField(
@@ -346,9 +401,15 @@ class _TemplatePickerSheetState extends State<_TemplatePickerSheet> {
             style: TextStyle(color: AccessibilityService.instance.primaryText),
             decoration: InputDecoration(
               hintText: 'Search templates...',
-              hintStyle: TextStyle(color: AccessibilityService.instance.secondaryText.withValues(alpha: 0.6)),
-              prefixIcon:
-                  Icon(Icons.search, color: AccessibilityService.instance.secondaryText),
+              hintStyle: TextStyle(
+                color: AccessibilityService.instance.secondaryText.withValues(
+                  alpha: 0.6,
+                ),
+              ),
+              prefixIcon: Icon(
+                Icons.search,
+                color: AccessibilityService.instance.secondaryText,
+              ),
               filled: true,
               fillColor: AccessibilityService.instance.cardBackground2,
               border: OutlineInputBorder(
@@ -376,7 +437,9 @@ class _TemplatePickerSheetState extends State<_TemplatePickerSheet> {
                       color: AccessibilityService.instance.cardBackground2,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                          color: colour.withValues(alpha: 0.4), width: 1),
+                        color: colour.withValues(alpha: 0.4),
+                        width: 1,
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -392,9 +455,10 @@ class _TemplatePickerSheetState extends State<_TemplatePickerSheet> {
                             child: Text(
                               t.templateName[0].toUpperCase(),
                               style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 16),
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                              ),
                             ),
                           ),
                         ),
@@ -405,10 +469,12 @@ class _TemplatePickerSheetState extends State<_TemplatePickerSheet> {
                             children: [
                               Text(
                                 t.templateName,
-                                style:  TextStyle(
-                                    color: AccessibilityService.instance.primaryText,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 15),
+                                style: TextStyle(
+                                  color:
+                                      AccessibilityService.instance.primaryText,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Row(
@@ -416,33 +482,44 @@ class _TemplatePickerSheetState extends State<_TemplatePickerSheet> {
                                   if (t.role != null) ...[
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 2),
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: colour.withValues(alpha: 0.2),
-                                        borderRadius:
-                                            BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Text(
                                         t.role!,
                                         style: TextStyle(
-                                            color: colour,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700),
+                                          color: colour,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
                                   ],
                                   if (t.pronouns != null)
-                                    Text(t.pronouns!,
-                                        style:  TextStyle(
-                                            color: AccessibilityService.instance.secondaryText,
-                                            fontSize: 12)),
+                                    Text(
+                                      t.pronouns!,
+                                      style: TextStyle(
+                                        color: AccessibilityService
+                                            .instance
+                                            .secondaryText,
+                                        fontSize: 12,
+                                      ),
+                                    ),
                                   if (fields.isNotEmpty)
                                     Text(
                                       '  · ${fields.length} field${fields.length == 1 ? '' : 's'}',
-                                      style:  TextStyle(
-                                          color: AccessibilityService.instance.secondaryText.withValues(alpha: 0.6),
-                                          fontSize: 11),
+                                      style: TextStyle(
+                                        color: AccessibilityService
+                                            .instance
+                                            .secondaryText
+                                            .withValues(alpha: 0.6),
+                                        fontSize: 11,
+                                      ),
                                     ),
                                 ],
                               ),
@@ -450,9 +527,12 @@ class _TemplatePickerSheetState extends State<_TemplatePickerSheet> {
                                 const SizedBox(height: 4),
                                 Text(
                                   t.description!,
-                                  style:  TextStyle(
-                                      color: AccessibilityService.instance.secondaryText,
-                                      fontSize: 12),
+                                  style: TextStyle(
+                                    color: AccessibilityService
+                                        .instance
+                                        .secondaryText,
+                                    fontSize: 12,
+                                  ),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -461,8 +541,11 @@ class _TemplatePickerSheetState extends State<_TemplatePickerSheet> {
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete_outline,
-                              color: Color(0xFFFF6B6B), size: 18),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Color(0xFFFF6B6B),
+                            size: 18,
+                          ),
                           onPressed: () => _deleteTemplate(t),
                         ),
                       ],

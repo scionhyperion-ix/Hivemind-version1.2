@@ -5,6 +5,7 @@ part 'database.g.dart';
 
 // SYSTEM
 class SystemTable extends Table {
+  TextColumn get status => text().nullable()();
   IntColumn get systemId => integer().autoIncrement()();
   TextColumn get name => text()();
   TextColumn get description => text().nullable()();
@@ -16,7 +17,8 @@ class SystemTable extends Table {
 class Subsystems extends Table {
   IntColumn get subsystemId => integer().autoIncrement()();
   IntColumn get systemId => integer().references(SystemTable, #systemId)();
-  IntColumn get parentSubsystemId => integer().nullable().references(Subsystems, #subsystemId)();
+  IntColumn get parentSubsystemId =>
+      integer().nullable().references(Subsystems, #subsystemId)();
   TextColumn get name => text()();
   TextColumn get description => text().nullable()();
   TextColumn get colour => text().nullable()();
@@ -43,10 +45,8 @@ class Alters extends Table {
   TextColumn get bannerPath => text().nullable()();
   TextColumn get bannerUrl => text().nullable()();
   TextColumn get colour => text().nullable()();
-  BoolColumn get isArchived =>
-      boolean().withDefault(const Constant(false))();
-  BoolColumn get isPinned =>
-      boolean().withDefault(const Constant(false))();
+  BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
+  BoolColumn get isPinned => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }
@@ -92,17 +92,29 @@ class FrontEntries extends Table {
   IntColumn get energy => integer().nullable()();
 }
 
+class FrontChanges extends Table {
+  IntColumn get changeId => integer().autoIncrement()();
+  IntColumn get entryId => integer().references(FrontEntries, #entryId)();
+  DateTimeColumn get recordedAt => dateTime().withDefault(currentDateAndTime)();
+  BoolColumn get initial => boolean().withDefault(const Constant(false))();
+  TextColumn get previousStatus => text().nullable()();
+  IntColumn get previousMood => integer().nullable()();
+  IntColumn get previousEnergy => integer().nullable()();
+  TextColumn get status => text().nullable()();
+  IntColumn get mood => integer().nullable()();
+  IntColumn get energy => integer().nullable()();
+}
+
 // JOURNAL_ENTRIES
 class JournalEntries extends Table {
+  BoolColumn get isPinned => boolean().withDefault(const Constant(false))();
   IntColumn get journalId => integer().autoIncrement()();
   IntColumn get systemId => integer().references(SystemTable, #systemId)();
-  IntColumn get alterId =>
-      integer().nullable().references(Alters, #alterId)();
+  IntColumn get alterId => integer().nullable().references(Alters, #alterId)();
   TextColumn get title => text().nullable()();
   BlobColumn get content => blob()();
   BlobColumn get contentIv => blob().nullable()();
-  BoolColumn get isPrivate =>
-      boolean().withDefault(const Constant(false))();
+  BoolColumn get isPrivate => boolean().withDefault(const Constant(false))();
   BoolColumn get isSystemJournal =>
       boolean().withDefault(const Constant(true))();
   TextColumn get contentWarning => text().nullable()();
@@ -116,17 +128,14 @@ class CustomFields extends Table {
   IntColumn get alterId => integer()();
   TextColumn get fieldName => text()();
   TextColumn get fieldValue => text().nullable()();
-  TextColumn get fieldType =>
-      text().withDefault(const Constant('text'))();
-  BoolColumn get isPrivate =>
-      boolean().withDefault(const Constant(false))();
+  TextColumn get fieldType => text().withDefault(const Constant('text'))();
+  BoolColumn get isPrivate => boolean().withDefault(const Constant(false))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 }
 
 // JOURNAL_TAGS
 class JournalTags extends Table {
-  IntColumn get journalId =>
-      integer().references(JournalEntries, #journalId)();
+  IntColumn get journalId => integer().references(JournalEntries, #journalId)();
   IntColumn get tagId => integer().references(Tags, #tagId)();
 
   @override
@@ -135,8 +144,7 @@ class JournalTags extends Table {
 
 // ALTER_RELATIONSHIPS
 class RelationshipGroups extends Table {
-  IntColumn get relationshipGroupId =>
-      integer().autoIncrement()();
+  IntColumn get relationshipGroupId => integer().autoIncrement()();
   IntColumn get systemId => integer().withDefault(const Constant(1))();
   TextColumn get name => text()();
   TextColumn get label => text().nullable()();
@@ -147,6 +155,19 @@ class RelationshipGroups extends Table {
   TextColumn get bannerPath => text().nullable()();
   TextColumn get bannerUrl => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
+}
+
+class DirectRelationships extends Table {
+  IntColumn get relationshipId => integer().autoIncrement()();
+  IntColumn get systemId => integer().references(SystemTable, #systemId)();
+  @ReferenceName('outgoingRelationships')
+  IntColumn get fromAlterId => integer().references(Alters, #alterId)();
+  @ReferenceName('incomingRelationships')
+  IntColumn get toAlterId => integer().references(Alters, #alterId)();
+  TextColumn get label => text()();
+  BoolColumn get mutual => boolean().withDefault(const Constant(true))();
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
 class RelationshipMembers extends Table {
@@ -176,10 +197,8 @@ class ChatRooms extends Table {
 class ChatMessages extends Table {
   IntColumn get messageId => integer().autoIncrement()();
   IntColumn get systemId => integer().references(SystemTable, #systemId)();
-  IntColumn get roomId =>
-      integer().nullable().references(ChatRooms, #roomId)();
-  IntColumn get alterId =>
-      integer().nullable().references(Alters, #alterId)();
+  IntColumn get roomId => integer().nullable().references(ChatRooms, #roomId)();
+  IntColumn get alterId => integer().nullable().references(Alters, #alterId)();
   TextColumn get content => text()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
@@ -203,123 +222,183 @@ class TextTemplates extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
-@DriftDatabase(tables: [
-  SystemTable,
-  Subsystems,
-  Alters,
-  Tags,
-  AlterTags,
-  AlterSubsystems,
-  FrontEntries,
-  JournalEntries,
-  CustomFields,
-  JournalTags,
-  RelationshipGroups,
-  RelationshipMembers,
-  RelationshipNotes,
-  ChatRooms,
-  ChatMessages,
-  AlterTemplates,
-  TextTemplates,
-])
+@DriftDatabase(
+  tables: [
+    SystemTable,
+    Subsystems,
+    Alters,
+    Tags,
+    AlterTags,
+    AlterSubsystems,
+    FrontEntries,
+    JournalEntries,
+    CustomFields,
+    JournalTags,
+    RelationshipGroups,
+    RelationshipMembers,
+    RelationshipNotes,
+    DirectRelationships,
+    ChatRooms,
+    ChatMessages,
+    AlterTemplates,
+    TextTemplates,
+    FrontChanges,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
+  AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 25;
 
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
       onCreate: (m) async {
         await m.createAll();
-        await into(systemTable).insert(
-          SystemTableCompanion.insert(name: 'My System'),
-        );
-        await into(chatRooms).insert(
-          ChatRoomsCompanion.insert(
-            systemId: 1,
-            name: 'General',
-            emoji: const Value('💬'),
-          ),
-        );
+        await createTransferMetadata();
+        await seedDefaults();
       },
       onUpgrade: (m, from, to) async {
-        Future<void> tryAlter(String sql) async {
-          try { await customStatement(sql); } catch (_) {}
-        }
-        if (from < 2) {
-          await tryAlter('ALTER TABLE alters ADD COLUMN banner_path TEXT;');
-        }
-        if (from < 3) {
-          await tryAlter('ALTER TABLE alters ADD COLUMN avatar_url TEXT;');
-        }
-        if (from < 4) {
-          await tryAlter('ALTER TABLE front_entries ADD COLUMN mood INTEGER;');
-          await tryAlter('ALTER TABLE front_entries ADD COLUMN energy INTEGER;');
-        }
-        if (from < 5) {
-          try { await m.createTable(journalTags); } catch (_) {}
-        }
-        if (from < 7) {
-          try { await m.createTable(chatMessages); } catch (_) {}
-        }
-        if (from < 8) {
-          try { await m.createTable(alterTemplates); } catch (_) {}
-        }
-        if (from < 9) {
-          await tryAlter('ALTER TABLE alters ADD COLUMN banner_url TEXT;');
-        }
-        if (from < 10) {
-          await tryAlter('ALTER TABLE subsystems ADD COLUMN profile_text TEXT;');
-          await tryAlter('ALTER TABLE subsystems ADD COLUMN avatar_path TEXT;');
-          await tryAlter('ALTER TABLE subsystems ADD COLUMN banner_path TEXT;');
-        }
-        if (from < 11) {
-          try {
-            await m.createTable(chatRooms);
-            await customStatement(
-                "INSERT INTO chat_rooms (system_id, name, emoji) VALUES (1, 'General', '💬');");
-          } catch (_) {}
-        }
-        if (from < 12) {
-          await tryAlter('ALTER TABLE chat_messages ADD COLUMN room_id INTEGER REFERENCES chat_rooms(room_id);');
-        }
-        if (from < 13) {
-          await tryAlter('ALTER TABLE subsystems ADD COLUMN parent_subsystem_id INTEGER REFERENCES subsystems(subsystem_id);');
-        }
-        if (from < 14) {
-          await tryAlter('ALTER TABLE custom_fields ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;');
-        }
-        if (from < 15) {
-          await tryAlter('ALTER TABLE subsystems ADD COLUMN show_on_map INTEGER NOT NULL DEFAULT 1;');
-        }
-        if (from < 16) {
-          await m.createTable(relationshipGroups);
-          await m.createTable(relationshipMembers);
-          await m.createTable(relationshipNotes);
-        }
-        if (from < 17) {
-          try { await m.createTable(relationshipGroups); } catch (_) {}
-          try { await m.createTable(relationshipMembers); } catch (_) {}
-          try { await m.createTable(relationshipNotes); } catch (_) {}
-        }
-        if (from < 18) {
-          try { await m.createTable(alterSubsystems); } catch (_) {}
-          await customStatement('''
-            INSERT OR IGNORE INTO alter_subsystems (alter_id, subsystem_id)
-            SELECT alter_id, subsystem_id FROM alters
-            WHERE subsystem_id IS NOT NULL
-          ''');
-        }
-        if (from < 19) {
-          await tryAlter('ALTER TABLE relationship_groups ADD COLUMN colour TEXT;');
-        }
-        if (from < 20) {
-          try { await m.createTable(textTemplates); } catch (_) {}
-        }
+        await transaction(() async {
+          for (final table in allTables) {
+            final exists = await customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+              variables: [Variable.withString(table.actualTableName)],
+            ).get();
+            if (exists.isEmpty) {
+              await m.createTable(table);
+            } else {
+              final columns = await customSelect(
+                'PRAGMA table_info("${table.actualTableName}")',
+              ).get();
+              final names = columns
+                  .map((row) => row.read<String>('name'))
+                  .toSet();
+              for (final column in table.$columns) {
+                if (!names.contains(column.$name)) {
+                  await m.addColumn(table, column);
+                }
+              }
+            }
+          }
+          await createTransferMetadata();
+          if (from < 18) {
+            await customStatement("""
+              INSERT OR IGNORE INTO alter_subsystems (alter_id, subsystem_id)
+              SELECT alter_id, subsystem_id FROM alters
+              WHERE subsystem_id IN (SELECT subsystem_id FROM subsystems)
+            """);
+          }
+          await seedDefaults();
+          await repairChatRooms();
+        });
+      },
+      beforeOpen: (_) async {
+        await customStatement('PRAGMA secure_delete = ON');
+        await customStatement("""
+          CREATE TRIGGER IF NOT EXISTS record_front_initial AFTER INSERT ON front_entries
+          WHEN NOT EXISTS (SELECT 1 FROM app_metadata WHERE key = 'suppress_front_changes')
+          BEGIN
+            INSERT INTO front_changes (entry_id, initial, status, mood, energy)
+            VALUES (NEW.entry_id, 1, NEW.status, NEW.mood, NEW.energy);
+          END
+        """);
+        await customStatement("""
+          CREATE TRIGGER IF NOT EXISTS record_front_change AFTER UPDATE OF status, mood, energy ON front_entries
+          WHEN (OLD.status IS NOT NEW.status OR OLD.mood IS NOT NEW.mood OR OLD.energy IS NOT NEW.energy)
+          AND NOT EXISTS (SELECT 1 FROM app_metadata WHERE key = 'suppress_front_changes')
+          BEGIN
+            INSERT INTO front_changes (entry_id, previous_status, previous_mood, previous_energy, status, mood, energy)
+            VALUES (NEW.entry_id, OLD.status, OLD.mood, OLD.energy, NEW.status, NEW.mood, NEW.energy);
+          END
+        """);
+        await customStatement(
+          'CREATE TRIGGER IF NOT EXISTS delete_front_changes AFTER DELETE ON front_entries BEGIN DELETE FROM front_changes WHERE entry_id = OLD.entry_id; END',
+        );
+        await customStatement(
+          'CREATE TRIGGER IF NOT EXISTS delete_direct_relationships AFTER DELETE ON alters BEGIN DELETE FROM direct_relationships WHERE from_alter_id = OLD.alter_id OR to_alter_id = OLD.alter_id; END',
+        );
       },
     );
+  }
+
+  Future<void> createTransferMetadata() async {
+    await customStatement(
+      'CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+    );
+    await customStatement("""
+      CREATE TABLE IF NOT EXISTS import_records (
+        source TEXT NOT NULL, entity TEXT NOT NULL, remote_id TEXT NOT NULL,
+        local_id INTEGER NOT NULL, PRIMARY KEY (source, entity, remote_id)
+      )
+    """);
+  }
+
+  Future<void> seedDefaults() async {
+    await customStatement(
+      "INSERT OR IGNORE INTO system_table (system_id, name) VALUES (1, 'My System')",
+    );
+    final rooms = await (select(
+      chatRooms,
+    )..where((r) => r.systemId.equals(1))).get();
+    if (rooms.isEmpty) {
+      await into(chatRooms).insert(
+        ChatRoomsCompanion.insert(
+          systemId: 1,
+          name: 'General',
+          emoji: const Value('💬'),
+        ),
+      );
+    }
+  }
+
+  Future<void> repairChatRooms() async {
+    final systems = await select(systemTable).get();
+    for (final system in systems) {
+      final hidden = await customSelect(
+        """
+        SELECT message_id FROM chat_messages
+        WHERE system_id = ? AND (room_id IS NULL OR room_id NOT IN (
+          SELECT room_id FROM chat_rooms WHERE system_id = ?
+        ))
+      """,
+        variables: [
+          Variable.withInt(system.systemId),
+          Variable.withInt(system.systemId),
+        ],
+      ).get();
+      if (hidden.isEmpty) continue;
+      final rooms =
+          await (select(chatRooms)
+                ..where(
+                  (r) =>
+                      r.systemId.equals(system.systemId) &
+                      r.name.equals('General'),
+                )
+                ..orderBy([(r) => OrderingTerm.asc(r.roomId)])
+                ..limit(1))
+              .get();
+      final roomId = rooms.isEmpty
+          ? await into(chatRooms).insert(
+              ChatRoomsCompanion.insert(
+                systemId: system.systemId,
+                name: 'General',
+                emoji: const Value('💬'),
+              ),
+            )
+          : rooms.first.roomId;
+      await customStatement(
+        """
+        UPDATE chat_messages SET room_id = ?
+        WHERE system_id = ? AND (room_id IS NULL OR room_id NOT IN (
+          SELECT room_id FROM chat_rooms WHERE system_id = ?
+        ))
+      """,
+        [roomId, system.systemId, system.systemId],
+      );
+    }
   }
 }
 

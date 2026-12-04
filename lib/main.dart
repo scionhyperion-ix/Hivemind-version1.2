@@ -1,3 +1,4 @@
+import 'services/scheduled_backup_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -7,41 +8,93 @@ import 'views/fronting.dart';
 import 'views/journal.dart';
 import 'views/analytics.dart';
 import 'views/settings.dart';
-import 'views/pin_lock_screen.dart';
+import 'widgets/app_lock_wrapper.dart';
+import 'widgets/data_maintenance_gate.dart';
+import 'services/data_maintenance.dart';
+import 'services/backup_service.dart';
 import 'views/inner_chat.dart';
 import 'services/encryption.dart';
-import 'services/pin_service.dart';
 import 'services/accessibility_service.dart';
-import 'services/page_names_service.dart';          
+import 'services/page_names_service.dart';
 import 'services/fronting_notification_service.dart';
 import 'views/stats_page.dart';
 import 'database/database.dart';
 
 late AppDatabase db;
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   db = AppDatabase();
   PaintingBinding.instance.imageCache.maximumSizeBytes = 50 * 1024 * 1024;
   PaintingBinding.instance.imageCache.maximumSize = 100;
-  await EncryptionService.instance.init();
-  await EncryptionService.instance.migrateLegacyJournalEntries(db);
-  await AccessibilityService.instance.init();
-  await PageNamesService.instance.init();            
-  await FrontingNotificationService.instance.init();
-  runApp(
-    MultiProvider(                                   
-      providers: [
-        ChangeNotifierProvider.value(value: AccessibilityService.instance),
-        ChangeNotifierProvider.value(value: PageNamesService.instance), // ← NEW
-        ChangeNotifierProvider.value(value: FrontingNotificationService.instance),
-      ],
-      child: const MultiplicityApp(),
-    ),
-  );
+  runApp(const _Startup());
 }
 
-// ─── Theme builder (unchanged) ────────────────────────────────────────────────
+class _Startup extends StatefulWidget {
+  const _Startup();
+  @override
+  State<_Startup> createState() => _StartupState();
+}
+
+class _StartupState extends State<_Startup> {
+  bool _ready = false;
+  bool _failed = false;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _failed = false);
+    try {
+      await BackupService.instance.recoverPendingOperations();
+      await EncryptionService.instance.init();
+      await EncryptionService.instance.migrateLegacyJournalEntries(db);
+      await AccessibilityService.instance.init();
+      await PageNamesService.instance.init();
+      await FrontingNotificationService.instance.init();
+      try {
+        await ScheduledBackupService.initialize();
+      } catch (_) {}
+      if (mounted) setState(() => _ready = true);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) {
+      return MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: _failed
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Unable to open your local data safely.'),
+                      const Text('Check storage access and try again.'),
+                      TextButton(onPressed: _load, child: const Text('Retry')),
+                    ],
+                  )
+                : const CircularProgressIndicator(),
+          ),
+        ),
+      );
+    }
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: AccessibilityService.instance),
+        ChangeNotifierProvider.value(value: PageNamesService.instance),
+        ChangeNotifierProvider.value(
+          value: FrontingNotificationService.instance,
+        ),
+      ],
+      child: const MultiplicityApp(),
+    );
+  }
+}
 
 ThemeData _buildTheme(AccessibilityService a11y) {
   return ThemeData(
@@ -61,9 +114,7 @@ ThemeData _buildTheme(AccessibilityService a11y) {
         fontFamily: a11y.fontFamily,
       ),
     ),
-    drawerTheme: DrawerThemeData(
-      backgroundColor: a11y.cardBackground2,
-    ),
+    drawerTheme: DrawerThemeData(backgroundColor: a11y.cardBackground2),
     navigationDrawerTheme: NavigationDrawerThemeData(
       backgroundColor: a11y.cardBackground2,
     ),
@@ -103,8 +154,6 @@ ThemeData _buildTheme(AccessibilityService a11y) {
   );
 }
 
-// ─── App root (unchanged) ─────────────────────────────────────────────────────
-
 class MultiplicityApp extends StatelessWidget {
   const MultiplicityApp({super.key});
 
@@ -113,96 +162,29 @@ class MultiplicityApp extends StatelessWidget {
     final a11y = context.watch<AccessibilityService>();
     final theme = _buildTheme(a11y);
 
-    return MaterialApp(
-      title: 'Multiplicity',
-      debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.system,
-      theme: theme,
-      darkTheme: theme,
-      builder: (context, child) {
-        final a11y = AccessibilityService.instance;
-        return MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(a11y.textScaleFactor)),
-          child: child!,
-        );
-      },
-      home: const AppLockWrapper(),
+    return ListenableBuilder(
+      listenable: DataMaintenance.instance,
+      builder: (context, _) => MaterialApp(
+        key: ValueKey(DataMaintenance.instance.generation),
+        title: 'Multiplicity',
+        debugShowCheckedModeBanner: false,
+        themeMode: ThemeMode.system,
+        theme: theme,
+        darkTheme: theme,
+        builder: (context, child) {
+          final a11y = AccessibilityService.instance;
+          return MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(a11y.textScaleFactor)),
+            child: AppLockWrapper(child: DataMaintenanceGate(child: child!)),
+          );
+        },
+        home: const MainShell(),
+      ),
     );
   }
 }
-
-// ─── Lock wrapper (unchanged) ─────────────────────────────────────────────────
-
-class AppLockWrapper extends StatefulWidget {
-  const AppLockWrapper({super.key});
-
-  @override
-  State<AppLockWrapper> createState() => _AppLockWrapperState();
-}
-
-class _AppLockWrapperState extends State<AppLockWrapper>
-    with WidgetsBindingObserver {
-  bool _locked = true;
-  bool _lockEnabled = false;
-  DateTime? _backgroundedAt;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _checkInitialLock();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  Future<void> _checkInitialLock() async {
-    final enabled = await PinService.instance.isLockEnabled();
-    setState(() {
-      _lockEnabled = enabled;
-      _locked = enabled;
-    });
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) async {
-    if (!_lockEnabled) return;
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
-      _backgroundedAt = DateTime.now();
-    } else if (state == AppLifecycleState.resumed) {
-      if (_backgroundedAt != null) {
-        final timeoutMins = await PinService.instance.getTimeout();
-        final elapsed = DateTime.now().difference(_backgroundedAt!);
-        if (elapsed.inMinutes >= timeoutMins) {
-          setState(() => _locked = true);
-        }
-        _backgroundedAt = null;
-      }
-    }
-  }
-
-  void _onUnlocked() => setState(() => _locked = false);
-
-  void refreshLockState() async {
-    final enabled = await PinService.instance.isLockEnabled();
-    setState(() => _lockEnabled = enabled);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_lockEnabled && _locked) {
-      return PinLockScreen(onUnlocked: _onUnlocked);
-    }
-    return MainShell(onLockStateChanged: refreshLockState);
-  }
-}
-
-// ─── Main shell ───────────────────────────────────────────────────────────────
 
 class MainShell extends StatefulWidget {
   final VoidCallback? onLockStateChanged;
@@ -242,32 +224,32 @@ class _MainShellState extends State<MainShell> {
           SystemNavigator.pop();
         },
         child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = _moreStartIndex; i < _navIcons.length; i++)
-                ListTile(
-                  leading: Icon(_navIcons[i], color: a11y.primaryColor),
-                  title: Text(
-                    pageNames.labelAt(i),
-                    style: TextStyle(
-                      color: a11y.primaryText,
-                      fontWeight: FontWeight.w600,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = _moreStartIndex; i < _navIcons.length; i++)
+                  ListTile(
+                    leading: Icon(_navIcons[i], color: a11y.primaryColor),
+                    title: Text(
+                      pageNames.labelAt(i),
+                      style: TextStyle(
+                        color: a11y.primaryText,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
+                    trailing: _selectedIndex == i
+                        ? Icon(Icons.check, color: a11y.primaryColor, size: 18)
+                        : null,
+                    onTap: () {
+                      setState(() => _selectedIndex = i);
+                      Navigator.pop(sheetContext);
+                    },
                   ),
-                  trailing: _selectedIndex == i
-                      ? Icon(Icons.check, color: a11y.primaryColor, size: 18)
-                      : null,
-                  onTap: () {
-                    setState(() => _selectedIndex = i);
-                    Navigator.pop(sheetContext);
-                  },
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -283,7 +265,8 @@ class _MainShellState extends State<MainShell> {
 
     final pages = <Widget>[
       DashboardPage(
-          onNavigateToJournal: () => setState(() => _selectedIndex = 3)),
+        onNavigateToJournal: () => setState(() => _selectedIndex = 3),
+      ),
       MembersPage(key: _membersKey),
       const FrontingPage(),
       const JournalPage(),
@@ -300,89 +283,88 @@ class _MainShellState extends State<MainShell> {
         _openMoreSheet(a11y, pageNames);
       },
       child: Scaffold(
-      appBar: showAppBar
-          ? AppBar(
-              backgroundColor: a11y.cardBackground2,
-              surfaceTintColor: Colors.transparent,
-              title: Text(
-                pageNames.labelAt(_selectedIndex),
-                style: TextStyle(
-                  color: a11y.primaryText,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 20,
-                ),
-              ),
-              iconTheme: IconThemeData(color: a11y.primaryColor),
-              actions: [
-                if (_selectedIndex == 1)
-                  IconButton(
-                    icon: Icon(
-                      inSelectionMode ? Icons.close : Icons.checklist,
-                      color: inSelectionMode
-                          ? const Color(0xFFFF6B6B)
-                          : a11y.primaryColor,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        if (inSelectionMode) {
-                          _membersKey.currentState?.exitSelectionMode();
-                        } else {
-                          _membersKey.currentState?.enterSelectionMode();
-                        }
-                      });
-                    },
-                    tooltip:
-                        inSelectionMode ? 'Cancel selection' : 'Select members',
+        appBar: showAppBar
+            ? AppBar(
+                backgroundColor: a11y.cardBackground2,
+                surfaceTintColor: Colors.transparent,
+                title: Text(
+                  pageNames.labelAt(_selectedIndex),
+                  style: TextStyle(
+                    color: a11y.primaryText,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
                   ),
-              ],
-            )
-          : null,
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: a11y.cardBackground2,
-        indicatorColor: a11y.primaryColor.withValues(alpha: 0.2),
-        selectedIndex: inMoreSection ? 4 : _selectedIndex,
-        onDestinationSelected: (index) {
-          if (index == 4) {
-            _openMoreSheet(a11y, pageNames);
-          } else {
-            setState(() => _selectedIndex = index);
-          }
-        },
-        destinations: [
-          NavigationDestination(
-            icon: Icon(_navIcons[0], color: a11y.secondaryText),
-            selectedIcon: Icon(_navIcons[0], color: a11y.primaryColor),
-            label: pageNames.labelAt(0),
-          ),
-          NavigationDestination(
-            icon: Icon(_navIcons[1], color: a11y.secondaryText),
-            selectedIcon: Icon(_navIcons[1], color: a11y.primaryColor),
-            label: pageNames.labelAt(1),
-          ),
-          NavigationDestination(
-            icon: Icon(_navIcons[2], color: a11y.secondaryText),
-            selectedIcon: Icon(_navIcons[2], color: a11y.primaryColor),
-            label: pageNames.labelAt(2),
-          ),
-          NavigationDestination(
-            icon: Icon(_navIcons[3], color: a11y.secondaryText),
-            selectedIcon: Icon(_navIcons[3], color: a11y.primaryColor),
-            label: pageNames.labelAt(3),
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.more_horiz,
-                color: inMoreSection ? a11y.primaryColor : a11y.secondaryText),
-            label: 'More',
-          ),
-        ],
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+                ),
+                iconTheme: IconThemeData(color: a11y.primaryColor),
+                actions: [
+                  if (_selectedIndex == 1)
+                    IconButton(
+                      icon: Icon(
+                        inSelectionMode ? Icons.close : Icons.checklist,
+                        color: inSelectionMode
+                            ? const Color(0xFFFF6B6B)
+                            : a11y.primaryColor,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          if (inSelectionMode) {
+                            _membersKey.currentState?.exitSelectionMode();
+                          } else {
+                            _membersKey.currentState?.enterSelectionMode();
+                          }
+                        });
+                      },
+                      tooltip: inSelectionMode
+                          ? 'Cancel selection'
+                          : 'Select members',
+                    ),
+                ],
+              )
+            : null,
+        body: IndexedStack(index: _selectedIndex, children: pages),
+        bottomNavigationBar: NavigationBar(
+          backgroundColor: a11y.cardBackground2,
+          indicatorColor: a11y.primaryColor.withValues(alpha: 0.2),
+          selectedIndex: inMoreSection ? 4 : _selectedIndex,
+          onDestinationSelected: (index) {
+            if (index == 4) {
+              _openMoreSheet(a11y, pageNames);
+            } else {
+              setState(() => _selectedIndex = index);
+            }
+          },
+          destinations: [
+            NavigationDestination(
+              icon: Icon(_navIcons[0], color: a11y.secondaryText),
+              selectedIcon: Icon(_navIcons[0], color: a11y.primaryColor),
+              label: pageNames.labelAt(0),
+            ),
+            NavigationDestination(
+              icon: Icon(_navIcons[1], color: a11y.secondaryText),
+              selectedIcon: Icon(_navIcons[1], color: a11y.primaryColor),
+              label: pageNames.labelAt(1),
+            ),
+            NavigationDestination(
+              icon: Icon(_navIcons[2], color: a11y.secondaryText),
+              selectedIcon: Icon(_navIcons[2], color: a11y.primaryColor),
+              label: pageNames.labelAt(2),
+            ),
+            NavigationDestination(
+              icon: Icon(_navIcons[3], color: a11y.secondaryText),
+              selectedIcon: Icon(_navIcons[3], color: a11y.primaryColor),
+              label: pageNames.labelAt(3),
+            ),
+            NavigationDestination(
+              icon: Icon(
+                Icons.more_horiz,
+                color: inMoreSection ? a11y.primaryColor : a11y.secondaryText,
+              ),
+              label: 'More',
+            ),
+          ],
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       ),
     );
   }
 }
-

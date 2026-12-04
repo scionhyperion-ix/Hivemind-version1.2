@@ -1,317 +1,325 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../services/accessibility_service.dart';
 import '../services/backup_service.dart';
+import '../services/pin_service.dart';
+import '../views/pin_lock_screen.dart';
 
 class BackupRestoreTile extends StatefulWidget {
   const BackupRestoreTile({super.key});
-
   @override
   State<BackupRestoreTile> createState() => _BackupRestoreTileState();
 }
 
 class _BackupRestoreTileState extends State<BackupRestoreTile> {
-  bool _isWorking = false;
+  bool _working = false;
 
-  Future<void> _export() async {
-    setState(() => _isWorking = true);
-    final result = await BackupService.instance.exportBackup();
-    if (!mounted) return;
-    setState(() => _isWorking = false);
-    _showResult(result);
+  Future<bool> _authenticate() async {
+    if (!await PinService.instance.isLockEnabled()) return true;
+    if (!mounted) return false;
+    return await requestCurrentPin(context) != null;
   }
 
-  Future<void> _import() async {
-    final a11y = context.read<AccessibilityService>();
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: a11y.cardBackground,
-        title: Text('Import Backup',
-            style: TextStyle(color: a11y.primaryText)),
-        content: Text(
-          'This will merge the backup into your current data. '
-          'Existing members, tags, and entries will not be overwritten — '
-          'only new items will be added.\n\n'
-          '⚠️ Journal entries imported from another device may be '
-          'unreadable if the encryption key is different.',
-          style: TextStyle(color: a11y.secondaryText, height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel',
-                style: TextStyle(color: a11y.secondaryText)),
+  Future<void> _run(Future<void> Function() action) async {
+    if (_working) return;
+    setState(() => _working = true);
+    try {
+      await action();
+    } catch (error) {
+      if (mounted) {
+        _showResult(
+          BackupResult(
+            success: false,
+            message: error is FormatException
+                ? error.message
+                : 'Unable to complete the operation. Please try again.',
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child:
-                Text('Continue', style: TextStyle(color: a11y.primaryColor)),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true) return;
-
-    setState(() => _isWorking = true);
-    final result = await BackupService.instance.importBackup();
-    if (!mounted) return;
-    setState(() => _isWorking = false);
-    _showResult(result);
-  }
-
-  Future<void> _sync() async {
-    setState(() => _isWorking = true);
-    await Future.delayed(const Duration(milliseconds: 300));
-    if (!mounted) return;
-    setState(() => _isWorking = false);
-    _showResult(BackupResult(
-      success: false,
-      message: 'Sync isn\'t available yet — coming soon!',
-    ));
-  }
-
-  Future<void> _wipe() async {
-    final a11y = context.read<AccessibilityService>();
-
-    final first = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: a11y.cardBackground,
-        title:
-            Text('Wipe All Data?', style: TextStyle(color: a11y.primaryText)),
-        content: Text(
-          'This will permanently delete every member, journal entry, front record, tag, and system profile. There is no undo.',
-          style: TextStyle(color: a11y.secondaryText, height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel',
-                style: TextStyle(color: a11y.secondaryText)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Continue',
-                style: TextStyle(color: Color(0xFFFF6B6B))),
-          ),
-        ],
-      ),
-    );
-    if (first != true) return;
-    if (!mounted) return;
-
-    final controller = TextEditingController();
-    final second = await showDialog<bool>(
-      context: context,
-      builder: (_) => StatefulBuilder(
-        builder: (context, setDialog) => AlertDialog(
-          backgroundColor: a11y.cardBackground,
-          title: Text('Are you absolutely sure?',
-              style: TextStyle(color: a11y.primaryText)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Type DELETE to confirm.',
-                  style: TextStyle(color: a11y.secondaryText, height: 1.5)),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                onChanged: (_) => setDialog(() {}),
-                style: TextStyle(color: a11y.primaryText),
-                decoration: InputDecoration(
-                  hintText: 'DELETE',
-                  hintStyle: TextStyle(color: a11y.secondaryText),
-                  filled: true,
-                  fillColor: a11y.cardBackground2,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide:
-                        const BorderSide(color: Color(0xFFFF6B6B)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text('Cancel',
-                  style: TextStyle(color: a11y.secondaryText)),
-            ),
-            TextButton(
-              onPressed: controller.text == 'DELETE'
-                  ? () => Navigator.pop(context, true)
-                  : null,
-              child: const Text('Wipe Everything',
-                  style: TextStyle(color: Color(0xFFFF6B6B))),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (second != true) return;
-
-    setState(() => _isWorking = true);
-    final result = await BackupService.instance.wipeAllData();
-    if (!mounted) return;
-    setState(() => _isWorking = false);
-    _showResult(result);
-  }
-
-  void _showResult(BackupResult result) {
-    final a11y = context.read<AccessibilityService>();
-    if (result.hasJournalWarning) {
-      showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          backgroundColor: a11y.cardBackground,
-          title: Text('Import Complete',
-              style: TextStyle(color: a11y.primaryText)),
-          content: Text(result.message,
-              style: TextStyle(color: a11y.secondaryText, height: 1.5)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child:
-                  Text('OK', style: TextStyle(color: a11y.primaryColor)),
-            ),
-          ],
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.message),
-          backgroundColor: result.success
-              ? const Color(0xFF2ECC71)
-              : const Color(0xFFFF6B6B),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final a11y = context.watch<AccessibilityService>();
-    return Column(
-      children: [
-        ListTile(
-          leading: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: a11y.primaryColor.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(Icons.upload_outlined,
-                color: a11y.primaryColor, size: 18),
+  Future<String?> _password({required bool creating}) => showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _BackupPasswordDialog(creating: creating),
+  );
+
+  Future<void> _export() => _run(() async {
+    if (!await _authenticate() || !mounted) return;
+    final password = await _password(creating: true);
+    if (password == null || !mounted) return;
+    final result = await BackupService.instance.exportBackup(password);
+    if (mounted) _showResult(result);
+  });
+
+  Future<void> _import() => _run(() async {
+    if (!await _authenticate() || !mounted) return;
+    final bytes = await BackupService.instance.pickBackup();
+    if (bytes == null || !mounted) return;
+    final legacy = BackupService.instance.isLegacy(bytes);
+    final password = await _password(creating: legacy);
+    if (password == null || !mounted) return;
+    final payload = await BackupService.instance.prepareImport(bytes, password);
+    if (!mounted) return;
+    final tables = payload['tables'] as Map;
+    final summary = {
+      'Members': (tables['alters'] as List).length,
+      'Subsystems': (tables['subsystems'] as List).length,
+      'Journal entries': (tables['journal_entries'] as List).length,
+      'Chat rooms': (tables['chat_rooms'] as List).length,
+      'Chat messages': (tables['chat_messages'] as List).length,
+      'Front records': (tables['front_entries'] as List).length,
+      'Relationship groups': (tables['relationship_groups'] as List).length,
+      'Templates':
+          (tables['alter_templates'] as List).length +
+          (tables['text_templates'] as List).length,
+      'Local images': (payload['assets'] as Map).length,
+    }.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Review backup restore'),
+        content: SingleChildScrollView(
+          child: Text(
+            '$summary\n\n'
+            'Restoring replaces ALL current local data with this backup. It does not merge records. '
+            'Your app PIN stays unchanged.\n\n'
+            'Before replacement, an encrypted safety copy of your current data will be saved inside the app. '
+            'It uses the password you just entered. If current data is damaged, the copy is a recovery archive for manual recovery, not a backup you can restore here. Missing images cannot be recovered.\n\n'
+            '${legacy ? 'This is an older, incomplete backup. It does not contain chats, relationships, templates, or app preferences. Only the data listed above can be recovered.\n\n' : ''}'
+            'Keep the app open until the restore finishes.',
           ),
-          title: Text('Export Backup',
-              style: TextStyle(
-                  color: a11y.primaryText, fontWeight: FontWeight.w500)),
-          subtitle: Text('Save a full backup of all your data',
-              style: TextStyle(color: a11y.secondaryText, fontSize: 12)),
-          trailing: _isWorking
-              ? SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                      color: a11y.primaryColor, strokeWidth: 2),
-                )
-              : Icon(Icons.chevron_right, color: a11y.secondaryText),
-          onTap: _isWorking ? null : _export,
         ),
-        Divider(color: a11y.dividerColor, height: 1, indent: 16),
-        ListTile(
-          leading: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFAA26).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(Icons.download_outlined,
-                color: Color(0xFFFFAA26), size: 18),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
           ),
-          title: Text('Import Backup',
-              style: TextStyle(
-                  color: a11y.primaryText, fontWeight: FontWeight.w500)),
-          subtitle: Text('Restore from a backup file',
-              style: TextStyle(color: a11y.secondaryText, fontSize: 12)),
-          trailing: _isWorking
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                      color: Color(0xFFFFAA26), strokeWidth: 2),
-                )
-              : Icon(Icons.chevron_right, color: a11y.secondaryText),
-          onTap: _isWorking ? null : _import,
-        ),
-        Divider(color: a11y.dividerColor, height: 1, indent: 16),
-        ListTile(
-          leading: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFF4FC3F7).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(Icons.sync_outlined,
-                color: Color(0xFF4FC3F7), size: 18),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Replace local data'),
           ),
-          title: Text('Sync',
-              style: TextStyle(
-                  color: a11y.primaryText, fontWeight: FontWeight.w500)),
-          subtitle: Text('Keep your data in sync across devices',
-              style: TextStyle(color: a11y.secondaryText, fontSize: 12)),
-          trailing: _isWorking
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                      color: Color(0xFF4FC3F7), strokeWidth: 2),
-                )
-              : Icon(Icons.chevron_right, color: a11y.secondaryText),
-          onTap: _isWorking ? null : _sync,
-        ),
-        Divider(color: a11y.dividerColor, height: 1, indent: 16),
-        ListTile(
-          leading: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFF6B6B).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(Icons.delete_forever_outlined,
-                color: Color(0xFFFF6B6B), size: 18),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final result = await BackupService.instance.importBackup(payload, password);
+    if (mounted) _showResult(result);
+  });
+
+  Future<void> _wipe() => _run(() async {
+    if (!await _authenticate() || !mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _WipeDialog(),
+    );
+    if (confirmed != true || !mounted) return;
+    final result = await BackupService.instance.wipeAllData();
+    if (mounted) _showResult(result);
+  });
+
+  void _showResult(BackupResult result) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(result.success ? 'Complete' : 'Not completed'),
+        content: SingleChildScrollView(child: SelectableText(result.message)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
           ),
-          title: const Text('Wipe All Data',
-              style: TextStyle(
-                  color: Color(0xFFFF6B6B), fontWeight: FontWeight.w500)),
-          subtitle: Text('Permanently delete everything',
-              style: TextStyle(color: a11y.secondaryText, fontSize: 12)),
-          trailing: _isWorking
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                      color: Color(0xFFFF6B6B), strokeWidth: 2),
-                )
-              : const Icon(Icons.chevron_right, color: Color(0xFFFF6B6B)),
-          onTap: _isWorking ? null : _wipe,
-        ),
-      ],
+        ],
+      ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      if (_working) const LinearProgressIndicator(),
+      ListTile(
+        leading: const Icon(Icons.upload_outlined),
+        title: const Text('Export encrypted backup'),
+        subtitle: const Text(
+          'All records, preferences, and local images. A separate password is required.',
+        ),
+        onTap: _working ? null : _export,
+      ),
+      const Divider(height: 1),
+      ListTile(
+        leading: const Icon(Icons.download_outlined),
+        title: const Text('Restore backup'),
+        subtitle: const Text(
+          'Review and replace local data. A safety copy is saved first.',
+        ),
+        onTap: _working ? null : _import,
+      ),
+      const Divider(height: 1),
+      const ListTile(
+        leading: Icon(Icons.sync_outlined),
+        title: Text('Sync'),
+        subtitle: Text('Not available yet'),
+        enabled: false,
+      ),
+      const Divider(height: 1),
+      ListTile(
+        leading: Icon(
+          Icons.delete_forever_outlined,
+          color: Theme.of(context).colorScheme.error,
+        ),
+        title: const Text('Wipe local app data'),
+        subtitle: const Text(
+          'Includes chats, images, settings, PIN, and internal safety copies.',
+        ),
+        onTap: _working ? null : _wipe,
+      ),
+    ],
+  );
+}
+
+class _BackupPasswordDialog extends StatefulWidget {
+  final bool creating;
+  const _BackupPasswordDialog({required this.creating});
+  @override
+  State<_BackupPasswordDialog> createState() => _BackupPasswordDialogState();
+}
+
+class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
+  final _form = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  final _confirmation = TextEditingController();
+  bool _visible = false;
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirmation.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_form.currentState!.validate()) Navigator.pop(context, _password.text);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(
+      widget.creating ? 'Choose a backup password' : 'Enter backup password',
+    ),
+    content: SingleChildScrollView(
+      child: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.creating
+                  ? 'Use at least 12 characters. Keep this password separately. It cannot be recovered if forgotten.'
+                  : 'This is the password used when the backup was created. It also protects the safety copy saved before restoring.',
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _password,
+              obscureText: !_visible,
+              autocorrect: false,
+              enableSuggestions: false,
+              maxLength: 1024,
+              decoration: InputDecoration(
+                labelText: 'Backup password',
+                counterText: '',
+                suffixIcon: IconButton(
+                  onPressed: () => setState(() => _visible = !_visible),
+                  tooltip: _visible ? 'Hide password' : 'Show password',
+                  icon: Icon(
+                    _visible ? Icons.visibility_off : Icons.visibility,
+                  ),
+                ),
+              ),
+              validator: (value) => value == null || value.length < 12
+                  ? 'Use at least 12 characters.'
+                  : null,
+              onFieldSubmitted: (_) {
+                if (!widget.creating) _submit();
+              },
+            ),
+            if (widget.creating) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _confirmation,
+                obscureText: !_visible,
+                autocorrect: false,
+                enableSuggestions: false,
+                maxLength: 1024,
+                decoration: const InputDecoration(
+                  labelText: 'Confirm password',
+                  counterText: '',
+                ),
+                validator: (value) =>
+                    value != _password.text ? 'Passwords do not match.' : null,
+                onFieldSubmitted: (_) => _submit(),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(onPressed: _submit, child: const Text('Continue')),
+    ],
+  );
+}
+
+class _WipeDialog extends StatefulWidget {
+  const _WipeDialog();
+  @override
+  State<_WipeDialog> createState() => _WipeDialogState();
+}
+
+class _WipeDialogState extends State<_WipeDialog> {
+  final _confirmation = TextEditingController();
+  @override
+  void dispose() {
+    _confirmation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Delete local app data?'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'This permanently deletes every local record, chat, journal, app image, setting, PIN, and internal safety copy. '
+            'Exported backups and unreferenced legacy images in shared Documents folders remain. '
+            'There is no undo.\n\nType DELETE to confirm.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _confirmation,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(labelText: 'DELETE'),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _confirmation.text == 'DELETE'
+            ? () => Navigator.pop(context, true)
+            : null,
+        child: const Text('Delete local data'),
+      ),
+    ],
+  );
 }

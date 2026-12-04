@@ -19,17 +19,39 @@ class FrontingNotificationService extends ChangeNotifier {
       FlutterLocalNotificationsPlugin();
 
   bool _enabled = false;
+  bool _initialized = false;
+  int _revision = 0;
+  bool get _supported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   bool get enabled => _enabled;
 
   StreamSubscription<List<FrontEntry>>? _sub;
   Timer? _resendTimer;
   String _lastBody = 'Nobody is currently fronting';
 
-  Future<void> init() async {
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const initSettings = InitializationSettings(android: androidInit);
-    await _plugin.initialize(settings: initSettings);
+  Future<void> suspend() async {
+    _enabled = false;
+    _stopListening();
+    _lastBody = 'Nobody is currently fronting';
+    if (_supported) {
+      if (!_initialized) {
+        await _plugin.initialize(
+          settings: const InitializationSettings(
+            android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          ),
+        );
+        _initialized = true;
+      }
+      await _plugin.cancel(id: _notificationId);
+    }
+  }
 
+  Future<void> init() async {
+    await suspend();
+    if (!_supported) {
+      notifyListeners();
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     _enabled = prefs.getBool(_keyEnabled) ?? false;
 
@@ -40,14 +62,17 @@ class FrontingNotificationService extends ChangeNotifier {
   }
 
   Future<bool> _requestPermission() async {
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final androidImpl = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     if (androidImpl == null) return true;
     final granted = await androidImpl.requestNotificationsPermission();
     return granted ?? true;
   }
 
   Future<bool> setEnabled(bool value) async {
+    if (!_supported) return false;
     if (value) {
       final granted = await _requestPermission();
       if (!granted) return false;
@@ -68,14 +93,18 @@ class FrontingNotificationService extends ChangeNotifier {
   }
 
   void _startListening() {
+    _revision++;
     _sub?.cancel();
     _fetchAndShow();
-    _sub = (db.select(db.frontEntries)
-          ..where((f) =>
-              Expression.and([f.systemId.equals(1), f.endTime.isNull()]))
-          ..orderBy([(f) => OrderingTerm.desc(f.startTime)]))
-        .watch()
-        .listen(_onFrontersChanged);
+    _sub =
+        (db.select(db.frontEntries)
+              ..where(
+                (f) =>
+                    Expression.and([f.systemId.equals(1), f.endTime.isNull()]),
+              )
+              ..orderBy([(f) => OrderingTerm.desc(f.startTime)]))
+            .watch()
+            .listen(_onFrontersChanged);
 
     _startResendTimer();
   }
@@ -91,15 +120,20 @@ class FrontingNotificationService extends ChangeNotifier {
   }
 
   Future<void> _fetchAndShow() async {
-    final entries = await (db.select(db.frontEntries)
-          ..where((f) =>
-              Expression.and([f.systemId.equals(1), f.endTime.isNull()]))
-          ..orderBy([(f) => OrderingTerm.desc(f.startTime)]))
-        .get();
-    await _onFrontersChanged(entries);
+    final revision = _revision;
+    final entries =
+        await (db.select(db.frontEntries)
+              ..where(
+                (f) =>
+                    Expression.and([f.systemId.equals(1), f.endTime.isNull()]),
+              )
+              ..orderBy([(f) => OrderingTerm.desc(f.startTime)]))
+            .get();
+    if (revision == _revision) await _onFrontersChanged(entries);
   }
 
   void _stopListening() {
+    _revision++;
     _sub?.cancel();
     _sub = null;
     _resendTimer?.cancel();
@@ -107,6 +141,7 @@ class FrontingNotificationService extends ChangeNotifier {
   }
 
   Future<void> _onFrontersChanged(List<FrontEntry> entries) async {
+    final revision = _revision;
     if (!_enabled) return;
 
     String body;
@@ -114,20 +149,19 @@ class FrontingNotificationService extends ChangeNotifier {
       body = 'Nobody is currently fronting';
     } else {
       final ids = entries.map((e) => e.alterId).toSet().toList();
-      final alters =
-          await (db.select(db.alters)..where((a) => a.alterId.isIn(ids)))
-              .get();
+      final alters = await (db.select(
+        db.alters,
+      )..where((a) => a.alterId.isIn(ids))).get();
       final namesById = {
-        for (final a in alters) a.alterId: a.displayName ?? a.name
+        for (final a in alters) a.alterId: a.displayName ?? a.name,
       };
-      body = entries
-          .map((e) => namesById[e.alterId] ?? 'Unknown')
-          .join(', ');
+      body = entries.map((e) => namesById[e.alterId] ?? 'Unknown').join(', ');
     }
-    await _show(body);
+    if (revision == _revision) await _show(body);
   }
 
   Future<void> _show(String body) async {
+    if (!_enabled || !_supported) return;
     _lastBody = body;
     const androidDetails = AndroidNotificationDetails(
       'fronting_status_v2',

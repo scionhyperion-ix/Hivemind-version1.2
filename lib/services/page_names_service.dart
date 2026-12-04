@@ -14,14 +14,14 @@ class PageNamesService extends ChangeNotifier {
   static const _prefix = 'page_name_';
 
   static const List<PageName> pages = [
-    PageName(key: 'dashboard',  defaultLabel: 'Dashboard'),
-    PageName(key: 'members',    defaultLabel: 'Members'),
-    PageName(key: 'fronting',   defaultLabel: 'Fronting'),
-    PageName(key: 'journal',    defaultLabel: 'Journal'),
-    PageName(key: 'analytics',  defaultLabel: 'Analytics'),
-    PageName(key: 'stats',      defaultLabel: 'Stats'),
+    PageName(key: 'dashboard', defaultLabel: 'Dashboard'),
+    PageName(key: 'members', defaultLabel: 'Members'),
+    PageName(key: 'fronting', defaultLabel: 'Fronting'),
+    PageName(key: 'journal', defaultLabel: 'Journal'),
+    PageName(key: 'analytics', defaultLabel: 'Analytics'),
+    PageName(key: 'stats', defaultLabel: 'Stats'),
     PageName(key: 'inner_chat', defaultLabel: 'Inner Chat'),
-    PageName(key: 'settings',   defaultLabel: 'Settings'),
+    PageName(key: 'settings', defaultLabel: 'Settings'),
   ];
 
   final Map<int, String> _labels = {};
@@ -35,8 +35,7 @@ class PageNamesService extends ChangeNotifier {
     notifyListeners();
   }
 
-  String labelAt(int index) =>
-      _labels[index] ?? pages[index].defaultLabel;
+  String labelAt(int index) => _labels[index] ?? pages[index].defaultLabel;
 
   /// Persist a new label for page at [index].
   Future<void> setLabel(int index, String newLabel) async {

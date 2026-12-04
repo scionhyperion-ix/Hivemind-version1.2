@@ -1,3 +1,4 @@
+import '../widgets/delete_action_card.dart';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -65,7 +66,8 @@ class _RelationshipGroupProfilePageState
       context: context,
       backgroundColor: a11y.cardBackground,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       isScrollControlled: true,
       builder: (ctx) => _ImageSourceSheet(onGallery: onGallery, onUrl: onUrl),
     );
@@ -80,20 +82,26 @@ class _RelationshipGroupProfilePageState
           cropAspectRatio: 1.0,
         );
         if (path == null) return;
-        await (db.update(db.relationshipGroups)
-              ..where((g) => g.relationshipGroupId.equals(_group.relationshipGroupId)))
-            .write(RelationshipGroupsCompanion(
-          avatarPath: Value(path),
-          avatarUrl: const Value(null),
-        ));
+        await (db.update(db.relationshipGroups)..where(
+              (g) => g.relationshipGroupId.equals(_group.relationshipGroupId),
+            ))
+            .write(
+              RelationshipGroupsCompanion(
+                avatarPath: Value(path),
+                avatarUrl: const Value(null),
+              ),
+            );
       },
       onUrl: (url) async {
-        await (db.update(db.relationshipGroups)
-              ..where((g) => g.relationshipGroupId.equals(_group.relationshipGroupId)))
-            .write(RelationshipGroupsCompanion(
-          avatarUrl: Value(url),
-          avatarPath: const Value(null),
-        ));
+        await (db.update(db.relationshipGroups)..where(
+              (g) => g.relationshipGroupId.equals(_group.relationshipGroupId),
+            ))
+            .write(
+              RelationshipGroupsCompanion(
+                avatarUrl: Value(url),
+                avatarPath: const Value(null),
+              ),
+            );
       },
     );
   }
@@ -107,17 +115,21 @@ class _RelationshipGroupProfilePageState
           cropAspectRatio: 3.0,
         );
         if (path == null) return;
-        await (db.update(db.relationshipGroups)
-              ..where((g) => g.relationshipGroupId.equals(_group.relationshipGroupId)))
+        await (db.update(db.relationshipGroups)..where(
+              (g) => g.relationshipGroupId.equals(_group.relationshipGroupId),
+            ))
             .write(RelationshipGroupsCompanion(bannerPath: Value(path)));
       },
       onUrl: (url) async {
-        await (db.update(db.relationshipGroups)
-              ..where((g) => g.relationshipGroupId.equals(_group.relationshipGroupId)))
-            .write(RelationshipGroupsCompanion(
-          bannerUrl: Value(url),
-          bannerPath: const Value(null),
-        ));
+        await (db.update(db.relationshipGroups)..where(
+              (g) => g.relationshipGroupId.equals(_group.relationshipGroupId),
+            ))
+            .write(
+              RelationshipGroupsCompanion(
+                bannerUrl: Value(url),
+                bannerPath: const Value(null),
+              ),
+            );
       },
     );
   }
@@ -131,7 +143,8 @@ class _RelationshipGroupProfilePageState
       isScrollControlled: true,
       backgroundColor: a11y.cardBackground,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => _EditGroupSheet(group: _group),
     );
   }
@@ -145,7 +158,8 @@ class _RelationshipGroupProfilePageState
       isScrollControlled: true,
       backgroundColor: a11y.cardBackground,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => _AddMemberSheet(groupId: _group.relationshipGroupId),
     );
   }
@@ -161,23 +175,28 @@ class _RelationshipGroupProfilePageState
       isScrollControlled: true,
       backgroundColor: a11y.cardBackground,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => Padding(
           padding: EdgeInsets.only(
-              left: 24,
-              right: 24,
-              top: 24,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 24),
+            left: 24,
+            right: 24,
+            top: 24,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Add Note',
-                  style: TextStyle(
-                      color: a11y.primaryText,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800)),
+              Text(
+                'Add Note',
+                style: TextStyle(
+                  color: a11y.primaryText,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const SizedBox(height: 16),
               Container(
                 decoration: BoxDecoration(
@@ -199,11 +218,14 @@ class _RelationshipGroupProfilePageState
                         filled: true,
                         fillColor: a11y.cardBackground2,
                         border: const OutlineInputBorder(
-                            borderSide: BorderSide.none),
+                          borderSide: BorderSide.none,
+                        ),
                         focusedBorder: OutlineInputBorder(
-                            borderRadius: const BorderRadius.vertical(
-                                bottom: Radius.circular(12)),
-                            borderSide: BorderSide(color: accent)),
+                          borderRadius: const BorderRadius.vertical(
+                            bottom: Radius.circular(12),
+                          ),
+                          borderSide: BorderSide(color: accent),
+                        ),
                       ),
                     ),
                   ],
@@ -216,7 +238,9 @@ class _RelationshipGroupProfilePageState
                   onPressed: controller.text.trim().isEmpty
                       ? null
                       : () async {
-                          await db.into(db.relationshipNotes).insert(
+                          await db
+                              .into(db.relationshipNotes)
+                              .insert(
                                 RelationshipNotesCompanion(
                                   groupId: Value(_group.relationshipGroupId),
                                   content: Value(controller.text.trim()),
@@ -227,15 +251,17 @@ class _RelationshipGroupProfilePageState
                         },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: accent,
-                    disabledBackgroundColor:
-                        accent.withValues(alpha: 0.3),
+                    disabledBackgroundColor: accent.withValues(alpha: 0.3),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                  child: const Text('Save Note',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: const Text(
+                    'Save Note',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
             ],
@@ -254,10 +280,12 @@ class _RelationshipGroupProfilePageState
     return Scaffold(
       backgroundColor: a11y.cardBackground2,
       body: StreamBuilder<RelationshipGroup?>(
-        stream: (db.select(db.relationshipGroups)
-              ..where((g) =>
-                  g.relationshipGroupId.equals(_group.relationshipGroupId)))
-            .watchSingleOrNull(),
+        stream:
+            (db.select(db.relationshipGroups)..where(
+                  (g) =>
+                      g.relationshipGroupId.equals(_group.relationshipGroupId),
+                ))
+                .watchSingleOrNull(),
         builder: (context, snapshot) {
           if (snapshot.hasData && snapshot.data != null) {
             _group = snapshot.data!;
@@ -266,11 +294,13 @@ class _RelationshipGroupProfilePageState
           // Recompute accent after potential stream update
           final streamAccent = _accentColour(a11y);
 
-          final hasBanner = _group.bannerPath != null &&
+          final hasBanner =
+              _group.bannerPath != null &&
               File(_group.bannerPath!).existsSync();
           final hasNetworkBanner =
               !hasBanner && (_group.bannerUrl?.isNotEmpty == true);
-          final hasAvatar = _group.avatarPath != null &&
+          final hasAvatar =
+              _group.avatarPath != null &&
               File(_group.avatarPath!).existsSync();
           final hasNetworkAvatar =
               !hasAvatar && (_group.avatarUrl?.isNotEmpty == true);
@@ -289,7 +319,9 @@ class _RelationshipGroupProfilePageState
                   labelColor: streamAccent,
                   unselectedLabelColor: a11y.secondaryText,
                   labelStyle: const TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: 13),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                   tabs: const [
                     Tab(text: 'OVERVIEW'),
                     Tab(text: 'NOTES'),
@@ -298,16 +330,22 @@ class _RelationshipGroupProfilePageState
                 actions: [
                   if (_group.bannerPath != null || _group.bannerUrl != null)
                     IconButton(
-                      icon: const Icon(Icons.hide_image_outlined,
-                          color: Colors.white),
+                      icon: const Icon(
+                        Icons.hide_image_outlined,
+                        color: Colors.white,
+                      ),
                       onPressed: () async {
-                        await (db.update(db.relationshipGroups)
-                              ..where((g) => g.relationshipGroupId
-                                  .equals(_group.relationshipGroupId)))
-                            .write(const RelationshipGroupsCompanion(
-                          bannerPath: Value(null),
-                          bannerUrl: Value(null),
-                        ));
+                        await (db.update(db.relationshipGroups)..where(
+                              (g) => g.relationshipGroupId.equals(
+                                _group.relationshipGroupId,
+                              ),
+                            ))
+                            .write(
+                              const RelationshipGroupsCompanion(
+                                bannerPath: Value(null),
+                                bannerUrl: Value(null),
+                              ),
+                            );
                       },
                       tooltip: 'Remove banner',
                     ),
@@ -335,8 +373,7 @@ class _RelationshipGroupProfilePageState
                           fit: BoxFit.cover,
                           errorWidget: (_, __, ___) =>
                               _bannerFallback(streamAccent),
-                          placeholder: (_, __) =>
-                              _bannerFallback(streamAccent),
+                          placeholder: (_, __) => _bannerFallback(streamAccent),
                         )
                       else
                         _bannerFallback(streamAccent),
@@ -371,20 +408,22 @@ class _RelationshipGroupProfilePageState
                                         child: hasAvatar
                                             ? Image.file(
                                                 File(_group.avatarPath!),
-                                                fit: BoxFit.cover)
+                                                fit: BoxFit.cover,
+                                              )
                                             : hasNetworkAvatar
-                                                ? CachedNetworkImage(
-                                                    imageUrl: _group.avatarUrl!,
-                                                    fit: BoxFit.cover,
-                                                    errorWidget: (_, __, ___) =>
-                                                        _avatarFallback(
-                                                            streamAccent),
-                                                    placeholder: (_, __) =>
-                                                        _avatarFallback(
-                                                            streamAccent),
-                                                  )
-                                                : _avatarFallback(
-                                                    streamAccent),
+                                            ? CachedNetworkImage(
+                                                imageUrl: _group.avatarUrl!,
+                                                fit: BoxFit.cover,
+                                                errorWidget: (_, __, ___) =>
+                                                    _avatarFallback(
+                                                      streamAccent,
+                                                    ),
+                                                placeholder: (_, __) =>
+                                                    _avatarFallback(
+                                                      streamAccent,
+                                                    ),
+                                              )
+                                            : _avatarFallback(streamAccent),
                                       ),
                                     ),
                                     Positioned(
@@ -396,12 +435,15 @@ class _RelationshipGroupProfilePageState
                                           color: streamAccent,
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                              color: Colors.black, width: 2),
+                                            color: Colors.black,
+                                            width: 2,
+                                          ),
                                         ),
                                         child: const Icon(
-                                            Icons.camera_alt_outlined,
-                                            color: Colors.white,
-                                            size: 9),
+                                          Icons.camera_alt_outlined,
+                                          color: Colors.white,
+                                          size: 9,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -421,8 +463,9 @@ class _RelationshipGroupProfilePageState
                                         fontWeight: FontWeight.w800,
                                         shadows: [
                                           Shadow(
-                                              color: Colors.black54,
-                                              blurRadius: 4)
+                                            color: Colors.black54,
+                                            blurRadius: 4,
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -430,18 +473,25 @@ class _RelationshipGroupProfilePageState
                                       Container(
                                         margin: const EdgeInsets.only(top: 4),
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: streamAccent
-                                              .withValues(alpha: 0.8),
-                                          borderRadius:
-                                              BorderRadius.circular(6),
+                                          horizontal: 8,
+                                          vertical: 3,
                                         ),
-                                        child: Text(_group.label!,
-                                            style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700)),
+                                        decoration: BoxDecoration(
+                                          color: streamAccent.withValues(
+                                            alpha: 0.8,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          _group.label!,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ),
                                   ],
                                 ),
@@ -498,8 +548,10 @@ class _RelationshipGroupProfilePageState
             GestureDetector(
               onTap: _openAddMemberSheet,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
@@ -507,14 +559,16 @@ class _RelationshipGroupProfilePageState
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.person_add_outlined,
-                        color: accent, size: 14),
+                    Icon(Icons.person_add_outlined, color: accent, size: 14),
                     const SizedBox(width: 4),
-                    Text('Add',
-                        style: TextStyle(
-                            color: accent,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700)),
+                    Text(
+                      'Add',
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -532,10 +586,11 @@ class _RelationshipGroupProfilePageState
 
   Widget _buildNotesTab(AccessibilityService a11y, Color accent) {
     return StreamBuilder<List<RelationshipNote>>(
-      stream: (db.select(db.relationshipNotes)
-            ..where((n) => n.groupId.equals(_group.relationshipGroupId))
-            ..orderBy([(n) => OrderingTerm.desc(n.createdAt)]))
-          .watch(),
+      stream:
+          (db.select(db.relationshipNotes)
+                ..where((n) => n.groupId.equals(_group.relationshipGroupId))
+                ..orderBy([(n) => OrderingTerm.desc(n.createdAt)]))
+              .watch(),
       builder: (context, snapshot) {
         final notes = snapshot.data ?? [];
         return Stack(
@@ -545,16 +600,21 @@ class _RelationshipGroupProfilePageState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.notes_outlined,
-                        color: a11y.dividerColor, size: 48),
+                    Icon(
+                      Icons.notes_outlined,
+                      color: a11y.dividerColor,
+                      size: 48,
+                    ),
                     const SizedBox(height: 12),
-                    Text('No notes yet.',
-                        style: TextStyle(
-                            color: a11y.secondaryText, fontSize: 15)),
+                    Text(
+                      'No notes yet.',
+                      style: TextStyle(color: a11y.secondaryText, fontSize: 15),
+                    ),
                     const SizedBox(height: 4),
-                    Text('Tap + to add one.',
-                        style: TextStyle(
-                            color: a11y.dividerColor, fontSize: 13)),
+                    Text(
+                      'Tap + to add one.',
+                      style: TextStyle(color: a11y.dividerColor, fontSize: 13),
+                    ),
                   ],
                 ),
               )
@@ -585,32 +645,35 @@ class _RelationshipGroupProfilePageState
   Widget _sectionTitle(String title, AccessibilityService a11y, Color accent) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(title,
-            style: TextStyle(
-                color: accent,
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
-                letterSpacing: 1.2)),
-      );
-
-  Widget _bannerFallback(Color accent) => Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              accent.withValues(alpha: 0.7),
-              // keep cardBackground2 as a fallback tint — resolved at call site
-              accent.withValues(alpha: 0.05),
-            ],
+        child: Text(
+          title,
+          style: TextStyle(
+            color: accent,
+            fontWeight: FontWeight.w800,
+            fontSize: 13,
+            letterSpacing: 1.2,
           ),
         ),
       );
 
+  Widget _bannerFallback(Color accent) => Container(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          accent.withValues(alpha: 0.7),
+          // keep cardBackground2 as a fallback tint — resolved at call site
+          accent.withValues(alpha: 0.05),
+        ],
+      ),
+    ),
+  );
+
   Widget _avatarFallback(Color accent) => Container(
-        color: accent.withValues(alpha: 0.3),
-        child: Icon(Icons.favorite, color: accent, size: 28),
-      );
+    color: accent.withValues(alpha: 0.3),
+    child: Icon(Icons.favorite, color: accent, size: 28),
+  );
 }
 
 // ── Members Section ───────────────────────────────────────────────────────────
@@ -632,10 +695,11 @@ class _MembersSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final a11y = context.watch<AccessibilityService>();
     return StreamBuilder<List<RelationshipMember>>(
-      stream: (db.select(db.relationshipMembers)
-            ..where((m) => m.groupId.equals(groupId))
-            ..orderBy([(m) => OrderingTerm.asc(m.memberId)]))
-          .watch(),
+      stream:
+          (db.select(db.relationshipMembers)
+                ..where((m) => m.groupId.equals(groupId))
+                ..orderBy([(m) => OrderingTerm.asc(m.memberId)]))
+              .watch(),
       builder: (context, snapshot) {
         final members = snapshot.data ?? [];
         if (members.isEmpty) {
@@ -645,32 +709,40 @@ class _MembersSection extends StatelessWidget {
               color: a11y.cardBackground,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Text('No members yet. Tap Add to get started.',
-                style: TextStyle(color: a11y.secondaryText, fontSize: 13)),
+            child: Text(
+              'No members yet. Tap Add to get started.',
+              style: TextStyle(color: a11y.secondaryText, fontSize: 13),
+            ),
           );
         }
         return Column(
           children: members.map((member) {
             return FutureBuilder<Alter?>(
-              future: (db.select(db.alters)
-                    ..where((a) => a.alterId.equals(member.alterId)))
-                  .getSingleOrNull(),
+              future:
+                  (db.select(db.alters)
+                        ..where((a) => a.alterId.equals(member.alterId)))
+                      .getSingleOrNull(),
               builder: (context, snap) {
                 if (!snap.hasData || snap.data == null) return const SizedBox();
                 final alter = snap.data!;
                 final colour = _parseColour(alter.colour);
-                final hasAvatar = alter.avatarPath != null &&
+                final hasAvatar =
+                    alter.avatarPath != null &&
                     File(alter.avatarPath!).existsSync();
                 final hasNetworkAvatar =
                     !hasAvatar && (alter.avatarUrl?.isNotEmpty == true);
                 ImageProvider? img;
-                if (hasAvatar) img = FileImage(File(alter.avatarPath!));
-                else if (hasNetworkAvatar) img = NetworkImage(alter.avatarUrl!);
+                if (hasAvatar)
+                  img = FileImage(File(alter.avatarPath!));
+                else if (hasNetworkAvatar)
+                  img = NetworkImage(alter.avatarUrl!);
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 12),
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: a11y.cardBackground,
                     borderRadius: BorderRadius.circular(12),
@@ -682,11 +754,14 @@ class _MembersSection extends StatelessWidget {
                         backgroundColor: colour,
                         backgroundImage: img,
                         child: img == null
-                            ? Text(alter.name[0].toUpperCase(),
+                            ? Text(
+                                alter.name[0].toUpperCase(),
                                 style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13))
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                ),
+                              )
                             : null,
                       ),
                       const SizedBox(width: 12),
@@ -694,41 +769,56 @@ class _MembersSection extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(alter.displayName ?? alter.name,
-                                style: TextStyle(
-                                    color: a11y.primaryText,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14)),
+                            Text(
+                              alter.displayName ?? alter.name,
+                              style: TextStyle(
+                                color: a11y.primaryText,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
                             if (alter.pronouns != null)
-                              Text(alter.pronouns!,
-                                  style: TextStyle(
-                                      color: a11y.secondaryText,
-                                      fontSize: 12)),
+                              Text(
+                                alter.pronouns!,
+                                style: TextStyle(
+                                  color: a11y.secondaryText,
+                                  fontSize: 12,
+                                ),
+                              ),
                           ],
                         ),
                       ),
                       if (member.role != null)
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: colour.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                                color: colour.withValues(alpha: 0.5)),
+                              color: colour.withValues(alpha: 0.5),
+                            ),
                           ),
-                          child: Text(member.role!,
-                              style: TextStyle(
-                                  color: colour,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700)),
+                          child: Text(
+                            member.role!,
+                            style: TextStyle(
+                              color: colour,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       const SizedBox(width: 8),
                       GestureDetector(
-                        onTap: () => _showMemberOptions(
-                            context, member, alter, a11y),
-                        child: Icon(Icons.more_vert,
-                            color: a11y.secondaryText, size: 18),
+                        onTap: () =>
+                            _showMemberOptions(context, member, alter, a11y),
+                        child: Icon(
+                          Icons.more_vert,
+                          color: a11y.secondaryText,
+                          size: 18,
+                        ),
                       ),
                     ],
                   ),
@@ -741,15 +831,19 @@ class _MembersSection extends StatelessWidget {
     );
   }
 
-  void _showMemberOptions(BuildContext context, RelationshipMember member,
-      Alter alter, AccessibilityService a11y) {
+  void _showMemberOptions(
+    BuildContext context,
+    RelationshipMember member,
+    Alter alter,
+    AccessibilityService a11y,
+  ) {
     showModalBottomSheet(
       context: context,
       backgroundColor: a11y.cardBackground,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) =>
-          _MemberOptionsSheet(member: member, alter: alter),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => _MemberOptionsSheet(member: member, alter: alter),
     );
   }
 }
@@ -801,8 +895,9 @@ class _MemberOptionsSheetState extends State<_MemberOptionsSheet> {
   Widget build(BuildContext context) {
     final a11y = context.watch<AccessibilityService>();
     return Padding(
-      padding:
-          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -811,31 +906,40 @@ class _MemberOptionsSheetState extends State<_MemberOptionsSheet> {
           children: [
             Row(
               children: [
-                Text(widget.alter.displayName ?? widget.alter.name,
-                    style: TextStyle(
-                        color: a11y.primaryText,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800)),
+                Text(
+                  widget.alter.displayName ?? widget.alter.name,
+                  style: TextStyle(
+                    color: a11y.primaryText,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const Spacer(),
                 TextButton.icon(
                   onPressed: () async {
-                    await (db.delete(db.relationshipMembers)
-                          ..where((m) =>
-                              m.memberId.equals(widget.member.memberId)))
+                    await (db.delete(db.relationshipMembers)..where(
+                          (m) => m.memberId.equals(widget.member.memberId),
+                        ))
                         .go();
                     if (context.mounted) Navigator.pop(context);
                   },
-                  icon: const Icon(Icons.person_remove_outlined,
-                      color: Color(0xFFFF6B6B), size: 16),
-                  label: const Text('Remove',
-                      style: TextStyle(
-                          color: Color(0xFFFF6B6B), fontSize: 13)),
+                  icon: const Icon(
+                    Icons.person_remove_outlined,
+                    color: Color(0xFFFF6B6B),
+                    size: 16,
+                  ),
+                  label: const Text(
+                    'Remove',
+                    style: TextStyle(color: Color(0xFFFF6B6B), fontSize: 13),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            Text('Role in this relationship',
-                style: TextStyle(color: a11y.secondaryText, fontSize: 13)),
+            Text(
+              'Role in this relationship',
+              style: TextStyle(color: a11y.secondaryText, fontSize: 13),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -849,26 +953,32 @@ class _MemberOptionsSheetState extends State<_MemberOptionsSheet> {
                   }),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 7),
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
                       color: isSelected
                           ? a11y.primaryColor.withValues(alpha: 0.25)
                           : a11y.cardBackground2,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                          color: isSelected
-                              ? a11y.primaryColor
-                              : Colors.transparent),
+                        color: isSelected
+                            ? a11y.primaryColor
+                            : Colors.transparent,
+                      ),
                     ),
-                    child: Text(role,
-                        style: TextStyle(
-                            color: isSelected
-                                ? a11y.primaryColor
-                                : a11y.secondaryText,
-                            fontSize: 12,
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w400)),
+                    child: Text(
+                      role,
+                      style: TextStyle(
+                        color: isSelected
+                            ? a11y.primaryColor
+                            : a11y.secondaryText,
+                        fontSize: 12,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                      ),
+                    ),
                   ),
                 );
               }).toList(),
@@ -889,20 +999,21 @@ class _MemberOptionsSheetState extends State<_MemberOptionsSheet> {
                           ? a11y.primaryColor
                           : Colors.transparent,
                       border: Border.all(
-                          color: _useCustomRole
-                              ? a11y.primaryColor
-                              : a11y.dividerColor),
+                        color: _useCustomRole
+                            ? a11y.primaryColor
+                            : a11y.dividerColor,
+                      ),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: _useCustomRole
-                        ? const Icon(Icons.check,
-                            color: Colors.white, size: 12)
+                        ? const Icon(Icons.check, color: Colors.white, size: 12)
                         : null,
                   ),
                   const SizedBox(width: 8),
-                  Text('Custom role',
-                      style: TextStyle(
-                          color: a11y.secondaryText, fontSize: 13)),
+                  Text(
+                    'Custom role',
+                    style: TextStyle(color: a11y.secondaryText, fontSize: 13),
+                  ),
                 ],
               ),
             ),
@@ -918,11 +1029,13 @@ class _MemberOptionsSheetState extends State<_MemberOptionsSheet> {
                   filled: true,
                   fillColor: a11y.cardBackground2,
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none),
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
                   focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: a11y.primaryColor)),
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: a11y.primaryColor),
+                  ),
                 ),
               ),
             ],
@@ -931,11 +1044,14 @@ class _MemberOptionsSheetState extends State<_MemberOptionsSheet> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () async {
-                  await (db.update(db.relationshipMembers)
-                        ..where((m) =>
-                            m.memberId.equals(widget.member.memberId)))
-                      .write(RelationshipMembersCompanion(
-                          role: Value(_effectiveRole)));
+                  await (db.update(db.relationshipMembers)..where(
+                        (m) => m.memberId.equals(widget.member.memberId),
+                      ))
+                      .write(
+                        RelationshipMembersCompanion(
+                          role: Value(_effectiveRole),
+                        ),
+                      );
                   if (context.mounted) Navigator.pop(context);
                 },
                 style: ElevatedButton.styleFrom(
@@ -943,10 +1059,13 @@ class _MemberOptionsSheetState extends State<_MemberOptionsSheet> {
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                child: const Text('Save Role',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                child: const Text(
+                  'Save Role',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -988,15 +1107,17 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
   }
 
   Future<void> _load() async {
-    final alters = await (db.select(db.alters)
-          ..where((a) => a.isArchived.equals(false)))
-        .get();
-    alters.sort((a, b) => 
-        (a.displayName ?? a.name).toLowerCase()
-        .compareTo((b.displayName ?? b.name).toLowerCase()));
-    final members = await (db.select(db.relationshipMembers)
-          ..where((m) => m.groupId.equals(widget.groupId)))
-        .get();
+    final alters = await (db.select(
+      db.alters,
+    )..where((a) => a.isArchived.equals(false))).get();
+    alters.sort(
+      (a, b) => (a.displayName ?? a.name).toLowerCase().compareTo(
+        (b.displayName ?? b.name).toLowerCase(),
+      ),
+    );
+    final members = await (db.select(
+      db.relationshipMembers,
+    )..where((m) => m.groupId.equals(widget.groupId))).get();
     if (mounted) {
       setState(() {
         _alters = alters;
@@ -1018,32 +1139,40 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
     final filtered = query.isEmpty
         ? _alters
         : _alters
-            .where((a) =>
-                (a.displayName ?? a.name).toLowerCase().contains(query) ||
-                a.name.toLowerCase().contains(query))
-            .toList();
+              .where(
+                (a) =>
+                    (a.displayName ?? a.name).toLowerCase().contains(query) ||
+                    a.name.toLowerCase().contains(query),
+              )
+              .toList();
 
     return Padding(
       padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom),
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const SizedBox(height: 12),
           Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: a11y.dividerColor,
-                  borderRadius: BorderRadius.circular(2))),
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: a11y.dividerColor,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text('Add Member',
-                style: TextStyle(
-                    color: a11y.primaryText,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800)),
+            child: Text(
+              'Add Member',
+              style: TextStyle(
+                color: a11y.primaryText,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           Padding(
@@ -1060,15 +1189,17 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
                 filled: true,
                 fillColor: a11y.cardBackground2,
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none),
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
           ),
           const SizedBox(height: 8),
           ConstrainedBox(
             constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.5),
+              maxHeight: MediaQuery.of(context).size.height * 0.5,
+            ),
             child: ListView.builder(
               shrinkWrap: true,
               itemCount: filtered.length,
@@ -1076,12 +1207,14 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
                 final alter = filtered[i];
                 final colour = _parseColour(alter.colour);
                 final alreadyAdded = _existingIds.contains(alter.alterId);
-                final hasAvatar = alter.avatarPath != null &&
+                final hasAvatar =
+                    alter.avatarPath != null &&
                     File(alter.avatarPath!).existsSync();
                 final hasNetworkAvatar =
                     !hasAvatar && (alter.avatarUrl?.isNotEmpty == true);
                 ImageProvider? img;
-                if (hasAvatar) img = FileImage(File(alter.avatarPath!));
+                if (hasAvatar)
+                  img = FileImage(File(alter.avatarPath!));
                 else if (hasNetworkAvatar)
                   img = NetworkImage(alter.avatarUrl!);
 
@@ -1091,33 +1224,51 @@ class _AddMemberSheetState extends State<_AddMemberSheet> {
                     backgroundColor: colour,
                     backgroundImage: img,
                     child: img == null
-                        ? Text(alter.name[0].toUpperCase(),
+                        ? Text(
+                            alter.name[0].toUpperCase(),
                             style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800))
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          )
                         : null,
                   ),
-                  title: Text(alter.displayName ?? alter.name,
-                      style: TextStyle(
-                          color: alreadyAdded
-                              ? a11y.secondaryText
-                              : a11y.primaryText,
-                          fontWeight: FontWeight.w600)),
+                  title: Text(
+                    alter.displayName ?? alter.name,
+                    style: TextStyle(
+                      color: alreadyAdded
+                          ? a11y.secondaryText
+                          : a11y.primaryText,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   subtitle: alter.pronouns != null
-                      ? Text(alter.pronouns!,
+                      ? Text(
+                          alter.pronouns!,
                           style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 11))
+                            color: a11y.secondaryText,
+                            fontSize: 11,
+                          ),
+                        )
                       : null,
                   trailing: alreadyAdded
-                      ? Icon(Icons.check_circle,
-                          color: a11y.primaryColor, size: 18)
-                      : Icon(Icons.add_circle_outline,
-                          color: a11y.primaryColor, size: 18),
+                      ? Icon(
+                          Icons.check_circle,
+                          color: a11y.primaryColor,
+                          size: 18,
+                        )
+                      : Icon(
+                          Icons.add_circle_outline,
+                          color: a11y.primaryColor,
+                          size: 18,
+                        ),
                   onTap: alreadyAdded
                       ? null
                       : () async {
-                          await db.into(db.relationshipMembers).insert(
+                          await db
+                              .into(db.relationshipMembers)
+                              .insert(
                                 RelationshipMembersCompanion(
                                   groupId: Value(widget.groupId),
                                   alterId: Value(alter.alterId),
@@ -1142,7 +1293,11 @@ class _NoteCard extends StatelessWidget {
   final RelationshipNote note;
   final AccessibilityService a11y;
   final Color accent;
-  const _NoteCard({required this.note, required this.a11y, required this.accent});
+  const _NoteCard({
+    required this.note,
+    required this.a11y,
+    required this.accent,
+  });
 
   String _formatDate(DateTime dt) {
     final now = DateTime.now();
@@ -1157,24 +1312,12 @@ class _NoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dismissible(
+    return DeleteActionCard(
       key: ValueKey('note_${note.noteId}'),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.only(right: 20),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFF6B6B).withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        alignment: Alignment.centerRight,
-        child:
-            const Icon(Icons.delete_outline, color: Colors.white, size: 20),
-      ),
-      onDismissed: (_) async {
-        await (db.delete(db.relationshipNotes)
-              ..where((n) => n.noteId.equals(note.noteId)))
-            .go();
+      onDelete: () async {
+        await (db.delete(
+          db.relationshipNotes,
+        )..where((n) => n.noteId.equals(note.noteId))).go();
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
@@ -1188,14 +1331,16 @@ class _NoteCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.notes_outlined,
-                    color: accent, size: 13),
+                Icon(Icons.notes_outlined, color: accent, size: 13),
                 const SizedBox(width: 6),
-                Text(_formatDate(note.createdAt),
-                    style: TextStyle(
-                        color: a11y.secondaryText,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600)),
+                Text(
+                  _formatDate(note.createdAt),
+                  style: TextStyle(
+                    color: a11y.secondaryText,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -1228,25 +1373,36 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
 
   // ── Preset colours passed to the custom colour picker ──
   static const List<Color> _colourPresets = [
-    Color(0xFF9B59B6), Color(0xFF3498DB), Color(0xFF2ECC71),
-    Color(0xFFE74C3C), Color(0xFFF39C12), Color(0xFF1ABC9C),
-    Color(0xFFE91E63), Color(0xFF00BCD4), Color(0xFF8BC34A),
-    Color(0xFFFF5722), Color(0xFF607D8B), Color(0xFFCDDC39),
-    Color(0xFF795548), Color(0xFF9E9E9E),
+    Color(0xFF9B59B6),
+    Color(0xFF3498DB),
+    Color(0xFF2ECC71),
+    Color(0xFFE74C3C),
+    Color(0xFFF39C12),
+    Color(0xFF1ABC9C),
+    Color(0xFFE91E63),
+    Color(0xFF00BCD4),
+    Color(0xFF8BC34A),
+    Color(0xFFFF5722),
+    Color(0xFF607D8B),
+    Color(0xFFCDDC39),
+    Color(0xFF795548),
+    Color(0xFF9E9E9E),
   ];
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.group.name);
-    _descriptionController =
-        TextEditingController(text: widget.group.description ?? '');
+    _descriptionController = TextEditingController(
+      text: widget.group.description ?? '',
+    );
     _customLabelController = TextEditingController();
 
     if (widget.group.colour != null) {
       try {
         _selectedColour = Color(
-            int.parse(widget.group.colour!.replaceFirst('#', '0xFF')));
+          int.parse(widget.group.colour!.replaceFirst('#', '0xFF')),
+        );
       } catch (_) {}
     }
 
@@ -1293,17 +1449,21 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
   Future<void> _save() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
-    await (db.update(db.relationshipGroups)
-          ..where((g) => g.relationshipGroupId
-              .equals(widget.group.relationshipGroupId)))
-        .write(RelationshipGroupsCompanion(
-      name: Value(name),
-      label: Value(_effectiveLabel),
-      colour: Value(_colourHex),
-      description: Value(_descriptionController.text.trim().isEmpty
-          ? null
-          : _descriptionController.text.trim()),
-    ));
+    await (db.update(db.relationshipGroups)..where(
+          (g) => g.relationshipGroupId.equals(widget.group.relationshipGroupId),
+        ))
+        .write(
+          RelationshipGroupsCompanion(
+            name: Value(name),
+            label: Value(_effectiveLabel),
+            colour: Value(_colourHex),
+            description: Value(
+              _descriptionController.text.trim().isEmpty
+                  ? null
+                  : _descriptionController.text.trim(),
+            ),
+          ),
+        );
     if (mounted) Navigator.pop(context);
   }
 
@@ -1313,34 +1473,36 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: a11y.cardBackground,
-        title: Text('Delete group?',
-            style: TextStyle(color: a11y.primaryText)),
-        content: Text('This cannot be undone.',
-            style: TextStyle(color: a11y.secondaryText)),
+        title: Text('Delete group?', style: TextStyle(color: a11y.primaryText)),
+        content: Text(
+          'This cannot be undone.',
+          style: TextStyle(color: a11y.secondaryText),
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text('Cancel',
-                  style: TextStyle(color: a11y.secondaryText))),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('Cancel', style: TextStyle(color: a11y.secondaryText)),
+          ),
           TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Delete',
-                  style: TextStyle(color: Color(0xFFFF6B6B)))),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Color(0xFFFF6B6B)),
+            ),
+          ),
         ],
       ),
     );
     if (confirm != true || !mounted) return;
-    await (db.delete(db.relationshipMembers)
-          ..where((m) =>
-              m.groupId.equals(widget.group.relationshipGroupId)))
-        .go();
-    await (db.delete(db.relationshipNotes)
-          ..where((n) =>
-              n.groupId.equals(widget.group.relationshipGroupId)))
-        .go();
-    await (db.delete(db.relationshipGroups)
-          ..where((g) => g.relationshipGroupId
-              .equals(widget.group.relationshipGroupId)))
+    await (db.delete(
+      db.relationshipMembers,
+    )..where((m) => m.groupId.equals(widget.group.relationshipGroupId))).go();
+    await (db.delete(
+      db.relationshipNotes,
+    )..where((n) => n.groupId.equals(widget.group.relationshipGroupId))).go();
+    await (db.delete(db.relationshipGroups)..where(
+          (g) => g.relationshipGroupId.equals(widget.group.relationshipGroupId),
+        ))
         .go();
     if (mounted) {
       Navigator.pop(context); // close sheet
@@ -1355,17 +1517,21 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom),
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Edit Group',
-                style: TextStyle(
-                    color: a11y.primaryText,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800)),
+            Text(
+              'Edit Group',
+              style: TextStyle(
+                color: a11y.primaryText,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             const SizedBox(height: 20),
             TextField(
               controller: _nameController,
@@ -1377,20 +1543,23 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
                 filled: true,
                 fillColor: a11y.cardBackground2,
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none),
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
                 focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: effectiveColour)),
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: effectiveColour),
+                ),
               ),
             ),
             const SizedBox(height: 16),
             // ── Description with markdown preview ──
             Row(
               children: [
-                Text('Description',
-                    style: TextStyle(
-                        color: a11y.secondaryText, fontSize: 13)),
+                Text(
+                  'Description',
+                  style: TextStyle(color: a11y.secondaryText, fontSize: 13),
+                ),
                 const Spacer(),
                 UseTemplateButton(
                   controller: _descriptionController,
@@ -1400,10 +1569,13 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
                 const SizedBox(width: 6),
                 GestureDetector(
                   onTap: () => setState(
-                      () => _previewDescription = !_previewDescription),
+                    () => _previewDescription = !_previewDescription,
+                  ),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: effectiveColour.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
@@ -1422,9 +1594,10 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
                         Text(
                           _previewDescription ? 'Edit' : 'Preview',
                           style: TextStyle(
-                              color: effectiveColour,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600),
+                            color: effectiveColour,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
@@ -1443,10 +1616,13 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: _descriptionController.text.trim().isEmpty
-                    ? Text('Nothing to preview yet...',
+                    ? Text(
+                        'Nothing to preview yet...',
                         style: TextStyle(
-                            color: a11y.secondaryText,
-                            fontStyle: FontStyle.italic))
+                          color: a11y.secondaryText,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      )
                     : MdRenderer(data: _descriptionController.text),
               )
             else
@@ -1464,29 +1640,29 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
                       onChanged: (_) => setState(() {}),
                       style: TextStyle(color: a11y.primaryText),
                       decoration: InputDecoration(
-                        hintText:
-                            'About this group… supports **markdown**',
+                        hintText: 'About this group… supports **markdown**',
                         hintStyle: TextStyle(color: a11y.dividerColor),
                         filled: true,
                         fillColor: a11y.cardBackground2,
                         border: const OutlineInputBorder(
-                            borderSide: BorderSide.none),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
             const SizedBox(height: 16),
-            Text('Type',
-                style: TextStyle(
-                    color: a11y.secondaryText, fontSize: 13)),
+            Text(
+              'Type',
+              style: TextStyle(color: a11y.secondaryText, fontSize: 13),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: kRelationshipTypeLabels.map((label) {
-                final isSelected =
-                    !_useCustomLabel && _selectedLabel == label;
+                final isSelected = !_useCustomLabel && _selectedLabel == label;
                 return GestureDetector(
                   onTap: () => setState(() {
                     _selectedLabel = label;
@@ -1494,26 +1670,32 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
                   }),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 7),
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
                       color: isSelected
                           ? effectiveColour.withValues(alpha: 0.25)
                           : a11y.cardBackground2,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                          color: isSelected
-                              ? effectiveColour
-                              : Colors.transparent),
+                        color: isSelected
+                            ? effectiveColour
+                            : Colors.transparent,
+                      ),
                     ),
-                    child: Text(label,
-                        style: TextStyle(
-                            color: isSelected
-                                ? effectiveColour
-                                : a11y.secondaryText,
-                            fontSize: 12,
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w400)),
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: isSelected
+                            ? effectiveColour
+                            : a11y.secondaryText,
+                        fontSize: 12,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                      ),
+                    ),
                   ),
                 );
               }).toList(),
@@ -1534,20 +1716,21 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
                           ? effectiveColour
                           : Colors.transparent,
                       border: Border.all(
-                          color: _useCustomLabel
-                              ? effectiveColour
-                              : a11y.dividerColor),
+                        color: _useCustomLabel
+                            ? effectiveColour
+                            : a11y.dividerColor,
+                      ),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: _useCustomLabel
-                        ? const Icon(Icons.check,
-                            color: Colors.white, size: 12)
+                        ? const Icon(Icons.check, color: Colors.white, size: 12)
                         : null,
                   ),
                   const SizedBox(width: 8),
-                  Text('Custom type',
-                      style: TextStyle(
-                          color: a11y.secondaryText, fontSize: 13)),
+                  Text(
+                    'Custom type',
+                    style: TextStyle(color: a11y.secondaryText, fontSize: 13),
+                  ),
                 ],
               ),
             ),
@@ -1563,19 +1746,22 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
                   filled: true,
                   fillColor: a11y.cardBackground2,
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none),
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
                   focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: effectiveColour)),
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: effectiveColour),
+                  ),
                 ),
               ),
             ],
             const SizedBox(height: 16),
             // ── Colour picker row ──────────────────────────────────────
-            Text('Colour',
-                style: TextStyle(
-                    color: a11y.secondaryText, fontSize: 13)),
+            Text(
+              'Colour',
+              style: TextStyle(color: a11y.secondaryText, fontSize: 13),
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -1587,27 +1773,33 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
                     decoration: BoxDecoration(
                       color: effectiveColour,
                       borderRadius: BorderRadius.circular(8),
-                      border:
-                          Border.all(color: a11y.dividerColor, width: 2),
+                      border: Border.all(color: a11y.dividerColor, width: 2),
                     ),
-                    child: const Icon(Icons.palette_outlined,
-                        color: Colors.white, size: 18),
+                    child: const Icon(
+                      Icons.palette_outlined,
+                      color: Colors.white,
+                      size: 18,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Text(
                   '#${effectiveColour.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
                   style: TextStyle(
-                      color: effectiveColour,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700),
+                    color: effectiveColour,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 if (_selectedColour != null) ...[
                   const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () => setState(() => _selectedColour = null),
-                    child: Icon(Icons.close,
-                        color: a11y.secondaryText, size: 16),
+                    child: Icon(
+                      Icons.close,
+                      color: a11y.secondaryText,
+                      size: 16,
+                    ),
                   ),
                 ],
               ],
@@ -1616,19 +1808,22 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed:
-                    _nameController.text.trim().isEmpty ? null : _save,
+                onPressed: _nameController.text.trim().isEmpty ? null : _save,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: effectiveColour,
-                  disabledBackgroundColor:
-                      effectiveColour.withValues(alpha: 0.3),
+                  disabledBackgroundColor: effectiveColour.withValues(
+                    alpha: 0.3,
+                  ),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                child: const Text('Save Changes',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                child: const Text(
+                  'Save Changes',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -1641,7 +1836,8 @@ class _EditGroupSheetState extends State<_EditGroupSheet> {
                   side: const BorderSide(color: Color(0xFFFF6B6B)),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text('Delete Group'),
               ),
@@ -1687,11 +1883,14 @@ class _ImageSourceSheetState extends State<_ImageSourceSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Set Image',
-              style: TextStyle(
-                  color: a11y.primaryText,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800)),
+          Text(
+            'Set Image',
+            style: TextStyle(
+              color: a11y.primaryText,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 20),
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -1701,15 +1900,22 @@ class _ImageSourceSheetState extends State<_ImageSourceSheet> {
                 color: a11y.primaryColor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(Icons.photo_library_outlined,
-                  color: a11y.primaryColor),
+              child: Icon(
+                Icons.photo_library_outlined,
+                color: a11y.primaryColor,
+              ),
             ),
-            title: Text('Choose from gallery',
-                style: TextStyle(
-                    color: a11y.primaryText, fontWeight: FontWeight.w600)),
-            subtitle: Text('Supports GIF, PNG, JPG',
-                style:
-                    TextStyle(color: a11y.secondaryText, fontSize: 12)),
+            title: Text(
+              'Choose from gallery',
+              style: TextStyle(
+                color: a11y.primaryText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              'Supports GIF, PNG, JPG',
+              style: TextStyle(color: a11y.secondaryText, fontSize: 12),
+            ),
             onTap: () async {
               Navigator.pop(context);
               await widget.onGallery();
@@ -1717,8 +1923,10 @@ class _ImageSourceSheetState extends State<_ImageSourceSheet> {
           ),
           Divider(color: a11y.dividerColor),
           const SizedBox(height: 4),
-          Text('Or paste an image URL',
-              style: TextStyle(color: a11y.secondaryText, fontSize: 13)),
+          Text(
+            'Or paste an image URL',
+            style: TextStyle(color: a11y.secondaryText, fontSize: 13),
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: _urlController,
@@ -1729,14 +1937,15 @@ class _ImageSourceSheetState extends State<_ImageSourceSheet> {
               hintStyle: TextStyle(color: a11y.secondaryText),
               filled: true,
               fillColor: a11y.inputFill,
-              prefixIcon:
-                  Icon(Icons.link, color: a11y.primaryColor, size: 18),
+              prefixIcon: Icon(Icons.link, color: a11y.primaryColor, size: 18),
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none),
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
               focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: a11y.primaryColor)),
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: a11y.primaryColor),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -1749,8 +1958,8 @@ class _ImageSourceSheetState extends State<_ImageSourceSheet> {
                       final raw = _urlController.text.trim();
                       if (raw.isEmpty) return;
                       setState(() => _isResolving = true);
-                      final resolved =
-                          await UrlResolverService.instance.resolve(raw);
+                      final resolved = await UrlResolverService.instance
+                          .resolve(raw);
                       if (mounted) Navigator.pop(context);
                       await widget.onUrl(resolved);
                     },
@@ -1759,16 +1968,22 @@ class _ImageSourceSheetState extends State<_ImageSourceSheet> {
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: _isResolving
                   ? const SizedBox(
                       height: 18,
                       width: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white))
-                  : const Text('Use URL',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text(
+                      'Use URL',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
             ),
           ),
         ],

@@ -32,17 +32,18 @@ Future<bool> useTextTemplate(
   BuildContext context,
   TextEditingController controller,
 ) async {
-  final templates = await (db.select(db.textTemplates)
-        ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
-      .get();
+  final templates = await (db.select(
+    db.textTemplates,
+  )..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).get();
 
   if (!context.mounted) return false;
 
   if (templates.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content:
-            const Text('No templates yet — add one in Settings → Templates.'),
+        content: const Text(
+          'No templates yet — add one in Settings → Templates.',
+        ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -86,9 +87,14 @@ class UseTemplateButton extends StatelessWidget {
         if (inserted) onInserted?.call();
       },
       icon: Icon(Icons.auto_awesome, color: tint, size: 14),
-      label: Text('Use Template',
-          style: TextStyle(
-              color: tint, fontSize: 12, fontWeight: FontWeight.w700)),
+      label: Text(
+        'Use Template',
+        style: TextStyle(
+          color: tint,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
       style: TextButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         minimumSize: Size.zero,
@@ -116,9 +122,11 @@ class _TextTemplatePickerSheetState extends State<_TextTemplatePickerSheet> {
   Widget build(BuildContext context) {
     final a11y = AccessibilityService.instance;
     final filtered = widget.templates
-        .where((t) =>
-            t.name.toLowerCase().contains(_filter.toLowerCase()) ||
-            t.content.toLowerCase().contains(_filter.toLowerCase()))
+        .where(
+          (t) =>
+              t.name.toLowerCase().contains(_filter.toLowerCase()) ||
+              t.content.toLowerCase().contains(_filter.toLowerCase()),
+        )
         .toList();
 
     return Padding(
@@ -143,19 +151,23 @@ class _TextTemplatePickerSheetState extends State<_TextTemplatePickerSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          Text('Use a Template',
-              style: TextStyle(
-                  color: a11y.primaryText,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800)),
+          Text(
+            'Use a Template',
+            style: TextStyle(
+              color: a11y.primaryText,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 12),
           TextField(
             onChanged: (v) => setState(() => _filter = v),
             style: TextStyle(color: a11y.primaryText),
             decoration: InputDecoration(
               hintText: 'Search templates...',
-              hintStyle:
-                  TextStyle(color: a11y.secondaryText.withValues(alpha: 0.6)),
+              hintStyle: TextStyle(
+                color: a11y.secondaryText.withValues(alpha: 0.6),
+              ),
               prefixIcon: Icon(Icons.search, color: a11y.secondaryText),
               filled: true,
               fillColor: a11y.cardBackground2,
@@ -185,16 +197,21 @@ class _TextTemplatePickerSheetState extends State<_TextTemplatePickerSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t.name,
-                            style: TextStyle(
-                                color: a11y.primaryText,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15)),
+                        Text(
+                          t.name,
+                          style: TextStyle(
+                            color: a11y.primaryText,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           t.content,
                           style: TextStyle(
-                              color: a11y.secondaryText, fontSize: 12),
+                            color: a11y.secondaryText,
+                            fontSize: 12,
+                          ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),

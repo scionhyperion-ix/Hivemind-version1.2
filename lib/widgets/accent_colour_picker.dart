@@ -26,40 +26,50 @@ class AccentColourPicker extends StatelessWidget {
                   color: a11y.accentColour.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.palette_outlined,
-                    color: a11y.accentColour, size: 18),
+                child: Icon(
+                  Icons.palette_outlined,
+                  color: a11y.accentColour,
+                  size: 18,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Theme Colour',
-                        style: TextStyle(
-                            color: a11y.primaryText,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15)),
+                    Text(
+                      'Theme Colour',
+                      style: TextStyle(
+                        color: a11y.primaryText,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
                     Text(
                       _colourName(a11y.accentColour),
-                      style: TextStyle(
-                          color: a11y.secondaryText, fontSize: 12),
+                      style: TextStyle(color: a11y.secondaryText, fontSize: 12),
                     ),
                   ],
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 5),
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: a11y.primaryColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: a11y.primaryColor),
                 ),
-                child: Text('Preview',
-                    style: TextStyle(
-                        color: a11y.primaryColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700)),
+                child: Text(
+                  'Preview',
+                  style: TextStyle(
+                    color: a11y.primaryColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ],
           ),
@@ -87,20 +97,24 @@ class AccentColourPicker extends StatelessWidget {
                             ? Border.all(color: Colors.white, width: 3)
                             : Border.all(
                                 color: Colors.white.withValues(alpha: 0.15),
-                                width: 1),
+                                width: 1,
+                              ),
                         boxShadow: isSelected
                             ? [
                                 BoxShadow(
                                   color: colour.withValues(alpha: 0.6),
                                   blurRadius: 10,
                                   spreadRadius: 2,
-                                )
+                                ),
                               ]
                             : null,
                       ),
                       child: isSelected
-                          ? const Icon(Icons.check,
-                              color: Colors.white, size: 20)
+                          ? const Icon(
+                              Icons.check,
+                              color: Colors.white,
+                              size: 20,
+                            )
                           : null,
                     ),
                   ),

@@ -1,11 +1,10 @@
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:drift/drift.dart' show Value;
 import '../database/database.dart';
-import '../main.dart';
 import '../services/accessibility_service.dart';
 import 'alter_profile.dart';
+import 'edit_front_sheet.dart';
 import 'package:provider/provider.dart';
 
 class FrontingSection extends StatelessWidget {
@@ -108,10 +107,7 @@ Widget _buildBanner(Alter alter, Color colour, BoxFit fit) {
       gradient: LinearGradient(
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
-        colors: [
-          colour.withValues(alpha: 0.6),
-          colour.withValues(alpha: 0.1),
-        ],
+        colors: [colour.withValues(alpha: 0.6), colour.withValues(alpha: 0.1)],
       ),
     ),
   );
@@ -130,130 +126,21 @@ Widget _buildBanner(Alter alter, Color colour, BoxFit fit) {
   return fallback;
 }
 
-// ── Mood / energy helpers ─────────────────────────────────────────────────────
-
-void _showMoodEnergySheet(
-    BuildContext context, FrontEntry entry, AccessibilityService a11y) {
-  int mood = entry.mood ?? 3;
-  int energy = entry.energy ?? 3;
-
-  showModalBottomSheet(
-    context: context,
-    backgroundColor: a11y.cardBackground,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Update Mood & Energy',
-                style: TextStyle(
-                    color: a11y.primaryText,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800)),
-            const SizedBox(height: 20),
-            _moodSliderRow('😊  Mood', mood, a11y.primaryColor, context,
-                (v) => setState(() => mood = v)),
-            const SizedBox(height: 8),
-            _moodSliderRow('⚡  Energy', energy, const Color(0xFF3498DB),
-                context, (v) => setState(() => energy = v)),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () async {
-                  await (db.update(db.frontEntries)
-                        ..where((f) => f.entryId.equals(entry.entryId)))
-                      .write(FrontEntriesCompanion(
-                        mood: Value(mood),
-                        energy: Value(energy),
-                      ));
-                  if (context.mounted) Navigator.pop(context);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: a11y.primaryColor,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text('Save',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-Widget _moodSliderRow(String label, int value, Color colour,
-    BuildContext context, ValueChanged<int> onChanged) {
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          Text(label,
-              style:
-                  const TextStyle(color: Color(0xFF888888), fontSize: 13)),
-          const Spacer(),
-          Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: colour.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text('$value / 5',
-                style: TextStyle(
-                    color: colour,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13)),
-          ),
-        ],
-      ),
-      SliderTheme(
-        data: SliderTheme.of(context).copyWith(
-          activeTrackColor: colour,
-          inactiveTrackColor: colour.withValues(alpha: 0.15),
-          thumbColor: colour,
-          overlayColor: colour.withValues(alpha: 0.1),
-          trackHeight: 4,
-          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
-        ),
-        child: Slider(
-          value: value.toDouble(),
-          min: 1,
-          max: 5,
-          divisions: 4,
-          onChanged: (v) => onChanged(v.round()),
-        ),
-      ),
-    ],
-  );
-}
-
 Widget _dotRow(int value, Color filledColor) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(
-          5,
-          (i) => Container(
-                width: 5,
-                height: 5,
-                margin: const EdgeInsets.only(right: 2),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: i < value ? filledColor : Colors.white24,
-                ),
-              )),
-    );
+  mainAxisSize: MainAxisSize.min,
+  children: List.generate(
+    5,
+    (i) => Container(
+      width: 5,
+      height: 5,
+      margin: const EdgeInsets.only(right: 2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: i < value ? filledColor : Colors.white24,
+      ),
+    ),
+  ),
+);
 
 // ── Full width card ───────────────────────────────────────────────────────────
 
@@ -298,11 +185,12 @@ class _FullWidthCard extends StatelessWidget {
     }
 
     return GestureDetector(
-      onTap: () => Navigator.push(context,
-          MaterialPageRoute(builder: (_) => AlterProfilePage(alter: alter))),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => AlterProfilePage(alter: alter)),
+      ),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
-        height: 80,
         decoration: BoxDecoration(
           color: a11y.cardBackground,
           borderRadius: BorderRadius.circular(14),
@@ -310,32 +198,34 @@ class _FullWidthCard extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: Stack(
-            fit: StackFit.expand,
             children: [
               // ── Banner (local file OR network URL) ────────────────
-              _buildBanner(alter, colour, BoxFit.cover),
+              Positioned.fill(child: _buildBanner(alter, colour, BoxFit.cover)),
               // ── Dark scrim ────────────────────────────────────────
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.55),
-                      Colors.black.withValues(alpha: 0.15),
-                    ],
+              Positioned.fill(
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.55),
+                        Colors.black.withValues(alpha: 0.15),
+                      ],
+                    ),
                   ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
                     CircleAvatar(
                       radius: 22,
                       backgroundColor: colour,
-                      backgroundImage:
-                          avatarImg is FileImage ? avatarImg : null,
+                      backgroundImage: avatarImg is FileImage
+                          ? avatarImg
+                          : null,
                       child: avatarImg is NetworkImage
                           ? ClipOval(
                               child: Image(
@@ -343,20 +233,26 @@ class _FullWidthCard extends StatelessWidget {
                                 width: 44,
                                 height: 44,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Text(initial,
-                                    style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 16)),
+                                errorBuilder: (_, __, ___) => Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                  ),
+                                ),
                               ),
                             )
                           : avatarImg == null
-                              ? Text(initial,
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 16))
-                              : null,
+                          ? Text(
+                              initial,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                              ),
+                            )
+                          : null,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -367,40 +263,50 @@ class _FullWidthCard extends StatelessWidget {
                           Text(
                             alter.displayName ?? alter.name,
                             style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                                shadows: [
-                                  Shadow(
-                                      color: Colors.black54, blurRadius: 4)
-                                ]),
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              shadows: [
+                                Shadow(color: Colors.black54, blurRadius: 4),
+                              ],
+                            ),
                             overflow: TextOverflow.ellipsis,
                           ),
-                          Row(
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
                             children: [
                               Text(
                                 'Since ${formatTime(entry.startTime)} · ${formatDuration(entry.startTime)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    color: Colors.white70, fontSize: 12),
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
                               ),
                               if (entry.status != null &&
                                   entry.status!.isNotEmpty) ...[
-                                const SizedBox(width: 6),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 1),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        Colors.white.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border:
-                                        Border.all(color: Colors.white24),
+                                    horizontal: 6,
+                                    vertical: 1,
                                   ),
-                                  child: Text(entry.status!,
-                                      style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600)),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: Colors.white24),
+                                  ),
+                                  child: Text(
+                                    entry.status!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ],
@@ -411,29 +317,38 @@ class _FullWidthCard extends StatelessWidget {
                             Text(
                               entry.notes!,
                               style: const TextStyle(
-                                  color: Colors.white60,
-                                  fontSize: 11,
-                                  fontStyle: FontStyle.italic),
+                                color: Colors.white60,
+                                fontSize: 11,
+                                fontStyle: FontStyle.italic,
+                              ),
                               overflow: TextOverflow.ellipsis,
                               maxLines: 1,
                             ),
                           ],
-                          if (entry.mood != null ||
-                              entry.energy != null) ...[
+                          if (entry.mood != null || entry.energy != null) ...[
                             const SizedBox(height: 3),
-                            Row(
+                            Wrap(
+                              spacing: 4,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 if (entry.mood != null) ...[
-                                  const Text('😊',
-                                      style: TextStyle(fontSize: 10)),
+                                  const Text(
+                                    '😊',
+                                    style: TextStyle(fontSize: 10),
+                                  ),
                                   _dotRow(entry.mood!, Colors.white),
                                   const SizedBox(width: 8),
                                 ],
                                 if (entry.energy != null) ...[
-                                  const Text('⚡',
-                                      style: TextStyle(fontSize: 10)),
-                                  _dotRow(entry.energy!,
-                                      const Color(0xFF3498DB)),
+                                  const Text(
+                                    '⚡',
+                                    style: TextStyle(fontSize: 10),
+                                  ),
+                                  _dotRow(
+                                    entry.energy!,
+                                    const Color(0xFF3498DB),
+                                  ),
                                 ],
                               ],
                             ),
@@ -444,21 +359,19 @@ class _FullWidthCard extends StatelessWidget {
                     if (entry.isMainFronter)
                       const Padding(
                         padding: EdgeInsets.only(right: 6),
-                        child: Icon(Icons.star,
-                            color: Color(0xFFFFAA26), size: 16),
-                      ),
-                    GestureDetector(
-                      onTap: () =>
-                          _showMoodEnergySheet(context, entry, a11y),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        margin: const EdgeInsets.only(right: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.black38,
-                          borderRadius: BorderRadius.circular(8),
+                        child: Icon(
+                          Icons.star,
+                          color: Color(0xFFFFAA26),
+                          size: 16,
                         ),
-                        child: const Icon(Icons.mood,
-                            color: Colors.white70, size: 18),
+                      ),
+                    IconButton(
+                      tooltip: 'Edit ongoing front',
+                      onPressed: () => showEditFrontSheet(context, entry),
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: Colors.white70,
+                        size: 20,
                       ),
                     ),
                     if (onEndFront != null)
@@ -470,8 +383,11 @@ class _FullWidthCard extends StatelessWidget {
                             color: Colors.black38,
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.stop_circle_outlined,
-                              color: Color(0xFFFF6B6B), size: 18),
+                          child: const Icon(
+                            Icons.stop_circle_outlined,
+                            color: Color(0xFFFF6B6B),
+                            size: 18,
+                          ),
                         ),
                       ),
                   ],
@@ -530,8 +446,10 @@ class _MiniCard extends StatelessWidget {
     final hasMoodEnergy = entry.mood != null || entry.energy != null;
 
     return GestureDetector(
-      onTap: () => Navigator.push(context,
-          MaterialPageRoute(builder: (_) => AlterProfilePage(alter: alter))),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => AlterProfilePage(alter: alter)),
+      ),
       child: Container(
         width: 130,
         margin: const EdgeInsets.only(right: 10),
@@ -544,9 +462,7 @@ class _MiniCard extends StatelessWidget {
           child: Stack(
             children: [
               // ── Banner (local file OR network URL) ────────────────
-              Positioned.fill(
-                child: _buildBanner(alter, colour, BoxFit.cover),
-              ),
+              Positioned.fill(child: _buildBanner(alter, colour, BoxFit.cover)),
               // ── Dark gradient overlay ──────────────────────────────
               Positioned.fill(
                 child: Container(
@@ -574,8 +490,9 @@ class _MiniCard extends StatelessWidget {
                     CircleAvatar(
                       radius: 16,
                       backgroundColor: colour,
-                      backgroundImage:
-                          avatarImg is FileImage ? avatarImg : null,
+                      backgroundImage: avatarImg is FileImage
+                          ? avatarImg
+                          : null,
                       child: avatarImg is NetworkImage
                           ? ClipOval(
                               child: Image(
@@ -583,71 +500,80 @@ class _MiniCard extends StatelessWidget {
                                 width: 32,
                                 height: 32,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Text(initial,
-                                    style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 12)),
+                                errorBuilder: (_, __, ___) => Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               ),
                             )
                           : avatarImg == null
-                              ? Text(initial,
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12))
-                              : null,
+                          ? Text(
+                              initial,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                              ),
+                            )
+                          : null,
                     ),
                     const SizedBox(height: 4),
                     Text(
                       alter.displayName ?? alter.name,
                       style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11,
-                          shadows: [
-                            Shadow(color: Colors.black, blurRadius: 4)
-                          ]),
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                        shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (entry.status != null)
                       Container(
                         margin: const EdgeInsets.only(top: 2),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: colour.withValues(alpha: 0.8),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(entry.status!,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w600)),
+                        child: Text(
+                          entry.status!,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     const SizedBox(height: 3),
                     Text(
                       '${formatTime(entry.startTime)} · ${formatDuration(entry.startTime)}',
-                      style:
-                          const TextStyle(color: Colors.white54, fontSize: 9),
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 9,
+                      ),
                     ),
                     if (hasMoodEnergy) ...[
                       const SizedBox(height: 3),
                       Row(
                         children: [
                           if (entry.mood != null) ...[
-                            const Text('😊',
-                                style: TextStyle(fontSize: 8)),
+                            const Text('😊', style: TextStyle(fontSize: 8)),
                             const SizedBox(width: 2),
                             _dotRow(entry.mood!, Colors.white),
                             const SizedBox(width: 4),
                           ],
                           if (entry.energy != null) ...[
-                            const Text('⚡',
-                                style: TextStyle(fontSize: 8)),
+                            const Text('⚡', style: TextStyle(fontSize: 8)),
                             const SizedBox(width: 2),
-                            _dotRow(
-                                entry.energy!, const Color(0xFF3498DB)),
+                            _dotRow(entry.energy!, const Color(0xFF3498DB)),
                           ],
                         ],
                       ),
@@ -667,24 +593,24 @@ class _MiniCard extends StatelessWidget {
                         color: Colors.black45,
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Icon(Icons.stop_circle_outlined,
-                          color: Color(0xFFFF6B6B), size: 14),
+                      child: const Icon(
+                        Icons.stop_circle_outlined,
+                        color: Color(0xFFFF6B6B),
+                        size: 14,
+                      ),
                     ),
                   ),
                 ),
               Positioned(
                 top: 6,
                 left: 6,
-                child: GestureDetector(
-                  onTap: () => _showMoodEnergySheet(context, entry, a11y),
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.black45,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Icon(Icons.mood,
-                        color: Colors.white54, size: 12),
+                child: IconButton(
+                  tooltip: 'Edit ongoing front',
+                  onPressed: () => showEditFrontSheet(context, entry),
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    color: Colors.white,
+                    size: 20,
                   ),
                 ),
               ),

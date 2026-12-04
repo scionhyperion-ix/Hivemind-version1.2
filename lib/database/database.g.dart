@@ -1,12 +1,23 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
 part of 'database.dart';
 
-
+// ignore_for_file: type=lint
 class $SystemTableTable extends SystemTable
     with TableInfo<$SystemTableTable, SystemTableData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $SystemTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _systemIdMeta = const VerificationMeta(
     'systemId',
   );
@@ -68,6 +79,7 @@ class $SystemTableTable extends SystemTable
   );
   @override
   List<GeneratedColumn> get $columns => [
+    status,
     systemId,
     name,
     description,
@@ -86,6 +98,12 @@ class $SystemTableTable extends SystemTable
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
     if (data.containsKey('system_id')) {
       context.handle(
         _systemIdMeta,
@@ -130,6 +148,10 @@ class $SystemTableTable extends SystemTable
   SystemTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return SystemTableData(
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      ),
       systemId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}system_id'],
@@ -160,12 +182,14 @@ class $SystemTableTable extends SystemTable
 }
 
 class SystemTableData extends DataClass implements Insertable<SystemTableData> {
+  final String? status;
   final int systemId;
   final String name;
   final String? description;
   final DateTime createdAt;
   final DateTime updatedAt;
   const SystemTableData({
+    this.status,
     required this.systemId,
     required this.name,
     this.description,
@@ -175,6 +199,9 @@ class SystemTableData extends DataClass implements Insertable<SystemTableData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (!nullToAbsent || status != null) {
+      map['status'] = Variable<String>(status);
+    }
     map['system_id'] = Variable<int>(systemId);
     map['name'] = Variable<String>(name);
     if (!nullToAbsent || description != null) {
@@ -187,6 +214,9 @@ class SystemTableData extends DataClass implements Insertable<SystemTableData> {
 
   SystemTableCompanion toCompanion(bool nullToAbsent) {
     return SystemTableCompanion(
+      status: status == null && nullToAbsent
+          ? const Value.absent()
+          : Value(status),
       systemId: Value(systemId),
       name: Value(name),
       description: description == null && nullToAbsent
@@ -203,6 +233,7 @@ class SystemTableData extends DataClass implements Insertable<SystemTableData> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return SystemTableData(
+      status: serializer.fromJson<String?>(json['status']),
       systemId: serializer.fromJson<int>(json['systemId']),
       name: serializer.fromJson<String>(json['name']),
       description: serializer.fromJson<String?>(json['description']),
@@ -214,6 +245,7 @@ class SystemTableData extends DataClass implements Insertable<SystemTableData> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'status': serializer.toJson<String?>(status),
       'systemId': serializer.toJson<int>(systemId),
       'name': serializer.toJson<String>(name),
       'description': serializer.toJson<String?>(description),
@@ -223,12 +255,14 @@ class SystemTableData extends DataClass implements Insertable<SystemTableData> {
   }
 
   SystemTableData copyWith({
+    Value<String?> status = const Value.absent(),
     int? systemId,
     String? name,
     Value<String?> description = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => SystemTableData(
+    status: status.present ? status.value : this.status,
     systemId: systemId ?? this.systemId,
     name: name ?? this.name,
     description: description.present ? description.value : this.description,
@@ -237,6 +271,7 @@ class SystemTableData extends DataClass implements Insertable<SystemTableData> {
   );
   SystemTableData copyWithCompanion(SystemTableCompanion data) {
     return SystemTableData(
+      status: data.status.present ? data.status.value : this.status,
       systemId: data.systemId.present ? data.systemId.value : this.systemId,
       name: data.name.present ? data.name.value : this.name,
       description: data.description.present
@@ -250,6 +285,7 @@ class SystemTableData extends DataClass implements Insertable<SystemTableData> {
   @override
   String toString() {
     return (StringBuffer('SystemTableData(')
+          ..write('status: $status, ')
           ..write('systemId: $systemId, ')
           ..write('name: $name, ')
           ..write('description: $description, ')
@@ -261,11 +297,12 @@ class SystemTableData extends DataClass implements Insertable<SystemTableData> {
 
   @override
   int get hashCode =>
-      Object.hash(systemId, name, description, createdAt, updatedAt);
+      Object.hash(status, systemId, name, description, createdAt, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SystemTableData &&
+          other.status == this.status &&
           other.systemId == this.systemId &&
           other.name == this.name &&
           other.description == this.description &&
@@ -274,12 +311,14 @@ class SystemTableData extends DataClass implements Insertable<SystemTableData> {
 }
 
 class SystemTableCompanion extends UpdateCompanion<SystemTableData> {
+  final Value<String?> status;
   final Value<int> systemId;
   final Value<String> name;
   final Value<String?> description;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const SystemTableCompanion({
+    this.status = const Value.absent(),
     this.systemId = const Value.absent(),
     this.name = const Value.absent(),
     this.description = const Value.absent(),
@@ -287,6 +326,7 @@ class SystemTableCompanion extends UpdateCompanion<SystemTableData> {
     this.updatedAt = const Value.absent(),
   });
   SystemTableCompanion.insert({
+    this.status = const Value.absent(),
     this.systemId = const Value.absent(),
     required String name,
     this.description = const Value.absent(),
@@ -294,6 +334,7 @@ class SystemTableCompanion extends UpdateCompanion<SystemTableData> {
     this.updatedAt = const Value.absent(),
   }) : name = Value(name);
   static Insertable<SystemTableData> custom({
+    Expression<String>? status,
     Expression<int>? systemId,
     Expression<String>? name,
     Expression<String>? description,
@@ -301,6 +342,7 @@ class SystemTableCompanion extends UpdateCompanion<SystemTableData> {
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
+      if (status != null) 'status': status,
       if (systemId != null) 'system_id': systemId,
       if (name != null) 'name': name,
       if (description != null) 'description': description,
@@ -310,6 +352,7 @@ class SystemTableCompanion extends UpdateCompanion<SystemTableData> {
   }
 
   SystemTableCompanion copyWith({
+    Value<String?>? status,
     Value<int>? systemId,
     Value<String>? name,
     Value<String?>? description,
@@ -317,6 +360,7 @@ class SystemTableCompanion extends UpdateCompanion<SystemTableData> {
     Value<DateTime>? updatedAt,
   }) {
     return SystemTableCompanion(
+      status: status ?? this.status,
       systemId: systemId ?? this.systemId,
       name: name ?? this.name,
       description: description ?? this.description,
@@ -328,6 +372,9 @@ class SystemTableCompanion extends UpdateCompanion<SystemTableData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
     if (systemId.present) {
       map['system_id'] = Variable<int>(systemId.value);
     }
@@ -349,6 +396,7 @@ class SystemTableCompanion extends UpdateCompanion<SystemTableData> {
   @override
   String toString() {
     return (StringBuffer('SystemTableCompanion(')
+          ..write('status: $status, ')
           ..write('systemId: $systemId, ')
           ..write('name: $name, ')
           ..write('description: $description, ')
@@ -3371,6 +3419,21 @@ class $JournalEntriesTable extends JournalEntries
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $JournalEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _isPinnedMeta = const VerificationMeta(
+    'isPinned',
+  );
+  @override
+  late final GeneratedColumn<bool> isPinned = GeneratedColumn<bool>(
+    'is_pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _journalIdMeta = const VerificationMeta(
     'journalId',
   );
@@ -3512,6 +3575,7 @@ class $JournalEntriesTable extends JournalEntries
   );
   @override
   List<GeneratedColumn> get $columns => [
+    isPinned,
     journalId,
     systemId,
     alterId,
@@ -3536,6 +3600,12 @@ class $JournalEntriesTable extends JournalEntries
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('is_pinned')) {
+      context.handle(
+        _isPinnedMeta,
+        isPinned.isAcceptableOrUnknown(data['is_pinned']!, _isPinnedMeta),
+      );
+    }
     if (data.containsKey('journal_id')) {
       context.handle(
         _journalIdMeta,
@@ -3621,6 +3691,10 @@ class $JournalEntriesTable extends JournalEntries
   JournalEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return JournalEntry(
+      isPinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_pinned'],
+      )!,
       journalId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}journal_id'],
@@ -3675,6 +3749,7 @@ class $JournalEntriesTable extends JournalEntries
 }
 
 class JournalEntry extends DataClass implements Insertable<JournalEntry> {
+  final bool isPinned;
   final int journalId;
   final int systemId;
   final int? alterId;
@@ -3687,6 +3762,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
   final DateTime createdAt;
   final DateTime updatedAt;
   const JournalEntry({
+    required this.isPinned,
     required this.journalId,
     required this.systemId,
     this.alterId,
@@ -3702,6 +3778,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['is_pinned'] = Variable<bool>(isPinned);
     map['journal_id'] = Variable<int>(journalId);
     map['system_id'] = Variable<int>(systemId);
     if (!nullToAbsent || alterId != null) {
@@ -3726,6 +3803,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
 
   JournalEntriesCompanion toCompanion(bool nullToAbsent) {
     return JournalEntriesCompanion(
+      isPinned: Value(isPinned),
       journalId: Value(journalId),
       systemId: Value(systemId),
       alterId: alterId == null && nullToAbsent
@@ -3754,6 +3832,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return JournalEntry(
+      isPinned: serializer.fromJson<bool>(json['isPinned']),
       journalId: serializer.fromJson<int>(json['journalId']),
       systemId: serializer.fromJson<int>(json['systemId']),
       alterId: serializer.fromJson<int?>(json['alterId']),
@@ -3771,6 +3850,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'isPinned': serializer.toJson<bool>(isPinned),
       'journalId': serializer.toJson<int>(journalId),
       'systemId': serializer.toJson<int>(systemId),
       'alterId': serializer.toJson<int?>(alterId),
@@ -3786,6 +3866,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
   }
 
   JournalEntry copyWith({
+    bool? isPinned,
     int? journalId,
     int? systemId,
     Value<int?> alterId = const Value.absent(),
@@ -3798,6 +3879,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => JournalEntry(
+    isPinned: isPinned ?? this.isPinned,
     journalId: journalId ?? this.journalId,
     systemId: systemId ?? this.systemId,
     alterId: alterId.present ? alterId.value : this.alterId,
@@ -3814,6 +3896,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
   );
   JournalEntry copyWithCompanion(JournalEntriesCompanion data) {
     return JournalEntry(
+      isPinned: data.isPinned.present ? data.isPinned.value : this.isPinned,
       journalId: data.journalId.present ? data.journalId.value : this.journalId,
       systemId: data.systemId.present ? data.systemId.value : this.systemId,
       alterId: data.alterId.present ? data.alterId.value : this.alterId,
@@ -3835,6 +3918,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
   @override
   String toString() {
     return (StringBuffer('JournalEntry(')
+          ..write('isPinned: $isPinned, ')
           ..write('journalId: $journalId, ')
           ..write('systemId: $systemId, ')
           ..write('alterId: $alterId, ')
@@ -3852,6 +3936,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
 
   @override
   int get hashCode => Object.hash(
+    isPinned,
     journalId,
     systemId,
     alterId,
@@ -3868,6 +3953,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is JournalEntry &&
+          other.isPinned == this.isPinned &&
           other.journalId == this.journalId &&
           other.systemId == this.systemId &&
           other.alterId == this.alterId &&
@@ -3882,6 +3968,7 @@ class JournalEntry extends DataClass implements Insertable<JournalEntry> {
 }
 
 class JournalEntriesCompanion extends UpdateCompanion<JournalEntry> {
+  final Value<bool> isPinned;
   final Value<int> journalId;
   final Value<int> systemId;
   final Value<int?> alterId;
@@ -3894,6 +3981,7 @@ class JournalEntriesCompanion extends UpdateCompanion<JournalEntry> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const JournalEntriesCompanion({
+    this.isPinned = const Value.absent(),
     this.journalId = const Value.absent(),
     this.systemId = const Value.absent(),
     this.alterId = const Value.absent(),
@@ -3907,6 +3995,7 @@ class JournalEntriesCompanion extends UpdateCompanion<JournalEntry> {
     this.updatedAt = const Value.absent(),
   });
   JournalEntriesCompanion.insert({
+    this.isPinned = const Value.absent(),
     this.journalId = const Value.absent(),
     required int systemId,
     this.alterId = const Value.absent(),
@@ -3921,6 +4010,7 @@ class JournalEntriesCompanion extends UpdateCompanion<JournalEntry> {
   }) : systemId = Value(systemId),
        content = Value(content);
   static Insertable<JournalEntry> custom({
+    Expression<bool>? isPinned,
     Expression<int>? journalId,
     Expression<int>? systemId,
     Expression<int>? alterId,
@@ -3934,6 +4024,7 @@ class JournalEntriesCompanion extends UpdateCompanion<JournalEntry> {
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
+      if (isPinned != null) 'is_pinned': isPinned,
       if (journalId != null) 'journal_id': journalId,
       if (systemId != null) 'system_id': systemId,
       if (alterId != null) 'alter_id': alterId,
@@ -3949,6 +4040,7 @@ class JournalEntriesCompanion extends UpdateCompanion<JournalEntry> {
   }
 
   JournalEntriesCompanion copyWith({
+    Value<bool>? isPinned,
     Value<int>? journalId,
     Value<int>? systemId,
     Value<int?>? alterId,
@@ -3962,6 +4054,7 @@ class JournalEntriesCompanion extends UpdateCompanion<JournalEntry> {
     Value<DateTime>? updatedAt,
   }) {
     return JournalEntriesCompanion(
+      isPinned: isPinned ?? this.isPinned,
       journalId: journalId ?? this.journalId,
       systemId: systemId ?? this.systemId,
       alterId: alterId ?? this.alterId,
@@ -3979,6 +4072,9 @@ class JournalEntriesCompanion extends UpdateCompanion<JournalEntry> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (isPinned.present) {
+      map['is_pinned'] = Variable<bool>(isPinned.value);
+    }
     if (journalId.present) {
       map['journal_id'] = Variable<int>(journalId.value);
     }
@@ -4018,6 +4114,7 @@ class JournalEntriesCompanion extends UpdateCompanion<JournalEntry> {
   @override
   String toString() {
     return (StringBuffer('JournalEntriesCompanion(')
+          ..write('isPinned: $isPinned, ')
           ..write('journalId: $journalId, ')
           ..write('systemId: $systemId, ')
           ..write('alterId: $alterId, ')
@@ -5988,6 +6085,527 @@ class RelationshipNotesCompanion extends UpdateCompanion<RelationshipNote> {
   }
 }
 
+class $DirectRelationshipsTable extends DirectRelationships
+    with TableInfo<$DirectRelationshipsTable, DirectRelationship> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DirectRelationshipsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _relationshipIdMeta = const VerificationMeta(
+    'relationshipId',
+  );
+  @override
+  late final GeneratedColumn<int> relationshipId = GeneratedColumn<int>(
+    'relationship_id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _systemIdMeta = const VerificationMeta(
+    'systemId',
+  );
+  @override
+  late final GeneratedColumn<int> systemId = GeneratedColumn<int>(
+    'system_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES system_table (system_id)',
+    ),
+  );
+  static const VerificationMeta _fromAlterIdMeta = const VerificationMeta(
+    'fromAlterId',
+  );
+  @override
+  late final GeneratedColumn<int> fromAlterId = GeneratedColumn<int>(
+    'from_alter_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES alters (alter_id)',
+    ),
+  );
+  static const VerificationMeta _toAlterIdMeta = const VerificationMeta(
+    'toAlterId',
+  );
+  @override
+  late final GeneratedColumn<int> toAlterId = GeneratedColumn<int>(
+    'to_alter_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES alters (alter_id)',
+    ),
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mutualMeta = const VerificationMeta('mutual');
+  @override
+  late final GeneratedColumn<bool> mutual = GeneratedColumn<bool>(
+    'mutual',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("mutual" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    relationshipId,
+    systemId,
+    fromAlterId,
+    toAlterId,
+    label,
+    mutual,
+    notes,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'direct_relationships';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DirectRelationship> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('relationship_id')) {
+      context.handle(
+        _relationshipIdMeta,
+        relationshipId.isAcceptableOrUnknown(
+          data['relationship_id']!,
+          _relationshipIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('system_id')) {
+      context.handle(
+        _systemIdMeta,
+        systemId.isAcceptableOrUnknown(data['system_id']!, _systemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_systemIdMeta);
+    }
+    if (data.containsKey('from_alter_id')) {
+      context.handle(
+        _fromAlterIdMeta,
+        fromAlterId.isAcceptableOrUnknown(
+          data['from_alter_id']!,
+          _fromAlterIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_fromAlterIdMeta);
+    }
+    if (data.containsKey('to_alter_id')) {
+      context.handle(
+        _toAlterIdMeta,
+        toAlterId.isAcceptableOrUnknown(data['to_alter_id']!, _toAlterIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_toAlterIdMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_labelMeta);
+    }
+    if (data.containsKey('mutual')) {
+      context.handle(
+        _mutualMeta,
+        mutual.isAcceptableOrUnknown(data['mutual']!, _mutualMeta),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {relationshipId};
+  @override
+  DirectRelationship map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DirectRelationship(
+      relationshipId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}relationship_id'],
+      )!,
+      systemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}system_id'],
+      )!,
+      fromAlterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}from_alter_id'],
+      )!,
+      toAlterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}to_alter_id'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      mutual: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}mutual'],
+      )!,
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DirectRelationshipsTable createAlias(String alias) {
+    return $DirectRelationshipsTable(attachedDatabase, alias);
+  }
+}
+
+class DirectRelationship extends DataClass
+    implements Insertable<DirectRelationship> {
+  final int relationshipId;
+  final int systemId;
+  final int fromAlterId;
+  final int toAlterId;
+  final String label;
+  final bool mutual;
+  final String? notes;
+  final DateTime createdAt;
+  const DirectRelationship({
+    required this.relationshipId,
+    required this.systemId,
+    required this.fromAlterId,
+    required this.toAlterId,
+    required this.label,
+    required this.mutual,
+    this.notes,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['relationship_id'] = Variable<int>(relationshipId);
+    map['system_id'] = Variable<int>(systemId);
+    map['from_alter_id'] = Variable<int>(fromAlterId);
+    map['to_alter_id'] = Variable<int>(toAlterId);
+    map['label'] = Variable<String>(label);
+    map['mutual'] = Variable<bool>(mutual);
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  DirectRelationshipsCompanion toCompanion(bool nullToAbsent) {
+    return DirectRelationshipsCompanion(
+      relationshipId: Value(relationshipId),
+      systemId: Value(systemId),
+      fromAlterId: Value(fromAlterId),
+      toAlterId: Value(toAlterId),
+      label: Value(label),
+      mutual: Value(mutual),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory DirectRelationship.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DirectRelationship(
+      relationshipId: serializer.fromJson<int>(json['relationshipId']),
+      systemId: serializer.fromJson<int>(json['systemId']),
+      fromAlterId: serializer.fromJson<int>(json['fromAlterId']),
+      toAlterId: serializer.fromJson<int>(json['toAlterId']),
+      label: serializer.fromJson<String>(json['label']),
+      mutual: serializer.fromJson<bool>(json['mutual']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'relationshipId': serializer.toJson<int>(relationshipId),
+      'systemId': serializer.toJson<int>(systemId),
+      'fromAlterId': serializer.toJson<int>(fromAlterId),
+      'toAlterId': serializer.toJson<int>(toAlterId),
+      'label': serializer.toJson<String>(label),
+      'mutual': serializer.toJson<bool>(mutual),
+      'notes': serializer.toJson<String?>(notes),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  DirectRelationship copyWith({
+    int? relationshipId,
+    int? systemId,
+    int? fromAlterId,
+    int? toAlterId,
+    String? label,
+    bool? mutual,
+    Value<String?> notes = const Value.absent(),
+    DateTime? createdAt,
+  }) => DirectRelationship(
+    relationshipId: relationshipId ?? this.relationshipId,
+    systemId: systemId ?? this.systemId,
+    fromAlterId: fromAlterId ?? this.fromAlterId,
+    toAlterId: toAlterId ?? this.toAlterId,
+    label: label ?? this.label,
+    mutual: mutual ?? this.mutual,
+    notes: notes.present ? notes.value : this.notes,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  DirectRelationship copyWithCompanion(DirectRelationshipsCompanion data) {
+    return DirectRelationship(
+      relationshipId: data.relationshipId.present
+          ? data.relationshipId.value
+          : this.relationshipId,
+      systemId: data.systemId.present ? data.systemId.value : this.systemId,
+      fromAlterId: data.fromAlterId.present
+          ? data.fromAlterId.value
+          : this.fromAlterId,
+      toAlterId: data.toAlterId.present ? data.toAlterId.value : this.toAlterId,
+      label: data.label.present ? data.label.value : this.label,
+      mutual: data.mutual.present ? data.mutual.value : this.mutual,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DirectRelationship(')
+          ..write('relationshipId: $relationshipId, ')
+          ..write('systemId: $systemId, ')
+          ..write('fromAlterId: $fromAlterId, ')
+          ..write('toAlterId: $toAlterId, ')
+          ..write('label: $label, ')
+          ..write('mutual: $mutual, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    relationshipId,
+    systemId,
+    fromAlterId,
+    toAlterId,
+    label,
+    mutual,
+    notes,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DirectRelationship &&
+          other.relationshipId == this.relationshipId &&
+          other.systemId == this.systemId &&
+          other.fromAlterId == this.fromAlterId &&
+          other.toAlterId == this.toAlterId &&
+          other.label == this.label &&
+          other.mutual == this.mutual &&
+          other.notes == this.notes &&
+          other.createdAt == this.createdAt);
+}
+
+class DirectRelationshipsCompanion extends UpdateCompanion<DirectRelationship> {
+  final Value<int> relationshipId;
+  final Value<int> systemId;
+  final Value<int> fromAlterId;
+  final Value<int> toAlterId;
+  final Value<String> label;
+  final Value<bool> mutual;
+  final Value<String?> notes;
+  final Value<DateTime> createdAt;
+  const DirectRelationshipsCompanion({
+    this.relationshipId = const Value.absent(),
+    this.systemId = const Value.absent(),
+    this.fromAlterId = const Value.absent(),
+    this.toAlterId = const Value.absent(),
+    this.label = const Value.absent(),
+    this.mutual = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  DirectRelationshipsCompanion.insert({
+    this.relationshipId = const Value.absent(),
+    required int systemId,
+    required int fromAlterId,
+    required int toAlterId,
+    required String label,
+    this.mutual = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  }) : systemId = Value(systemId),
+       fromAlterId = Value(fromAlterId),
+       toAlterId = Value(toAlterId),
+       label = Value(label);
+  static Insertable<DirectRelationship> custom({
+    Expression<int>? relationshipId,
+    Expression<int>? systemId,
+    Expression<int>? fromAlterId,
+    Expression<int>? toAlterId,
+    Expression<String>? label,
+    Expression<bool>? mutual,
+    Expression<String>? notes,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (relationshipId != null) 'relationship_id': relationshipId,
+      if (systemId != null) 'system_id': systemId,
+      if (fromAlterId != null) 'from_alter_id': fromAlterId,
+      if (toAlterId != null) 'to_alter_id': toAlterId,
+      if (label != null) 'label': label,
+      if (mutual != null) 'mutual': mutual,
+      if (notes != null) 'notes': notes,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  DirectRelationshipsCompanion copyWith({
+    Value<int>? relationshipId,
+    Value<int>? systemId,
+    Value<int>? fromAlterId,
+    Value<int>? toAlterId,
+    Value<String>? label,
+    Value<bool>? mutual,
+    Value<String?>? notes,
+    Value<DateTime>? createdAt,
+  }) {
+    return DirectRelationshipsCompanion(
+      relationshipId: relationshipId ?? this.relationshipId,
+      systemId: systemId ?? this.systemId,
+      fromAlterId: fromAlterId ?? this.fromAlterId,
+      toAlterId: toAlterId ?? this.toAlterId,
+      label: label ?? this.label,
+      mutual: mutual ?? this.mutual,
+      notes: notes ?? this.notes,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (relationshipId.present) {
+      map['relationship_id'] = Variable<int>(relationshipId.value);
+    }
+    if (systemId.present) {
+      map['system_id'] = Variable<int>(systemId.value);
+    }
+    if (fromAlterId.present) {
+      map['from_alter_id'] = Variable<int>(fromAlterId.value);
+    }
+    if (toAlterId.present) {
+      map['to_alter_id'] = Variable<int>(toAlterId.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (mutual.present) {
+      map['mutual'] = Variable<bool>(mutual.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DirectRelationshipsCompanion(')
+          ..write('relationshipId: $relationshipId, ')
+          ..write('systemId: $systemId, ')
+          ..write('fromAlterId: $fromAlterId, ')
+          ..write('toAlterId: $toAlterId, ')
+          ..write('label: $label, ')
+          ..write('mutual: $mutual, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ChatRoomsTable extends ChatRooms
     with TableInfo<$ChatRoomsTable, ChatRoom> {
   @override
@@ -7330,17 +7948,12 @@ class $TextTemplatesTable extends TextTemplates
     defaultValue: currentDateAndTime,
   );
   @override
-  List<GeneratedColumn> get $columns => [
-    templateId,
-    name,
-    content,
-    createdAt,
-  ];
+  List<GeneratedColumn> get $columns => [templateId, name, content, createdAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
-  String get actualTableName => $name_;
-  static const String $name_ = 'text_templates';
+  String get actualTableName => $name;
+  static const String $name = 'text_templates';
   @override
   VerificationContext validateIntegrity(
     Insertable<TextTemplate> instance, {
@@ -7584,6 +8197,630 @@ class TextTemplatesCompanion extends UpdateCompanion<TextTemplate> {
   }
 }
 
+class $FrontChangesTable extends FrontChanges
+    with TableInfo<$FrontChangesTable, FrontChange> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FrontChangesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _changeIdMeta = const VerificationMeta(
+    'changeId',
+  );
+  @override
+  late final GeneratedColumn<int> changeId = GeneratedColumn<int>(
+    'change_id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _entryIdMeta = const VerificationMeta(
+    'entryId',
+  );
+  @override
+  late final GeneratedColumn<int> entryId = GeneratedColumn<int>(
+    'entry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES front_entries (entry_id)',
+    ),
+  );
+  static const VerificationMeta _recordedAtMeta = const VerificationMeta(
+    'recordedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> recordedAt = GeneratedColumn<DateTime>(
+    'recorded_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _initialMeta = const VerificationMeta(
+    'initial',
+  );
+  @override
+  late final GeneratedColumn<bool> initial = GeneratedColumn<bool>(
+    'initial',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("initial" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _previousStatusMeta = const VerificationMeta(
+    'previousStatus',
+  );
+  @override
+  late final GeneratedColumn<String> previousStatus = GeneratedColumn<String>(
+    'previous_status',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _previousMoodMeta = const VerificationMeta(
+    'previousMood',
+  );
+  @override
+  late final GeneratedColumn<int> previousMood = GeneratedColumn<int>(
+    'previous_mood',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _previousEnergyMeta = const VerificationMeta(
+    'previousEnergy',
+  );
+  @override
+  late final GeneratedColumn<int> previousEnergy = GeneratedColumn<int>(
+    'previous_energy',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _moodMeta = const VerificationMeta('mood');
+  @override
+  late final GeneratedColumn<int> mood = GeneratedColumn<int>(
+    'mood',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _energyMeta = const VerificationMeta('energy');
+  @override
+  late final GeneratedColumn<int> energy = GeneratedColumn<int>(
+    'energy',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    changeId,
+    entryId,
+    recordedAt,
+    initial,
+    previousStatus,
+    previousMood,
+    previousEnergy,
+    status,
+    mood,
+    energy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'front_changes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FrontChange> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('change_id')) {
+      context.handle(
+        _changeIdMeta,
+        changeId.isAcceptableOrUnknown(data['change_id']!, _changeIdMeta),
+      );
+    }
+    if (data.containsKey('entry_id')) {
+      context.handle(
+        _entryIdMeta,
+        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryIdMeta);
+    }
+    if (data.containsKey('recorded_at')) {
+      context.handle(
+        _recordedAtMeta,
+        recordedAt.isAcceptableOrUnknown(data['recorded_at']!, _recordedAtMeta),
+      );
+    }
+    if (data.containsKey('initial')) {
+      context.handle(
+        _initialMeta,
+        initial.isAcceptableOrUnknown(data['initial']!, _initialMeta),
+      );
+    }
+    if (data.containsKey('previous_status')) {
+      context.handle(
+        _previousStatusMeta,
+        previousStatus.isAcceptableOrUnknown(
+          data['previous_status']!,
+          _previousStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('previous_mood')) {
+      context.handle(
+        _previousMoodMeta,
+        previousMood.isAcceptableOrUnknown(
+          data['previous_mood']!,
+          _previousMoodMeta,
+        ),
+      );
+    }
+    if (data.containsKey('previous_energy')) {
+      context.handle(
+        _previousEnergyMeta,
+        previousEnergy.isAcceptableOrUnknown(
+          data['previous_energy']!,
+          _previousEnergyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('mood')) {
+      context.handle(
+        _moodMeta,
+        mood.isAcceptableOrUnknown(data['mood']!, _moodMeta),
+      );
+    }
+    if (data.containsKey('energy')) {
+      context.handle(
+        _energyMeta,
+        energy.isAcceptableOrUnknown(data['energy']!, _energyMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {changeId};
+  @override
+  FrontChange map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FrontChange(
+      changeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}change_id'],
+      )!,
+      entryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}entry_id'],
+      )!,
+      recordedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}recorded_at'],
+      )!,
+      initial: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}initial'],
+      )!,
+      previousStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}previous_status'],
+      ),
+      previousMood: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}previous_mood'],
+      ),
+      previousEnergy: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}previous_energy'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      ),
+      mood: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}mood'],
+      ),
+      energy: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}energy'],
+      ),
+    );
+  }
+
+  @override
+  $FrontChangesTable createAlias(String alias) {
+    return $FrontChangesTable(attachedDatabase, alias);
+  }
+}
+
+class FrontChange extends DataClass implements Insertable<FrontChange> {
+  final int changeId;
+  final int entryId;
+  final DateTime recordedAt;
+  final bool initial;
+  final String? previousStatus;
+  final int? previousMood;
+  final int? previousEnergy;
+  final String? status;
+  final int? mood;
+  final int? energy;
+  const FrontChange({
+    required this.changeId,
+    required this.entryId,
+    required this.recordedAt,
+    required this.initial,
+    this.previousStatus,
+    this.previousMood,
+    this.previousEnergy,
+    this.status,
+    this.mood,
+    this.energy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['change_id'] = Variable<int>(changeId);
+    map['entry_id'] = Variable<int>(entryId);
+    map['recorded_at'] = Variable<DateTime>(recordedAt);
+    map['initial'] = Variable<bool>(initial);
+    if (!nullToAbsent || previousStatus != null) {
+      map['previous_status'] = Variable<String>(previousStatus);
+    }
+    if (!nullToAbsent || previousMood != null) {
+      map['previous_mood'] = Variable<int>(previousMood);
+    }
+    if (!nullToAbsent || previousEnergy != null) {
+      map['previous_energy'] = Variable<int>(previousEnergy);
+    }
+    if (!nullToAbsent || status != null) {
+      map['status'] = Variable<String>(status);
+    }
+    if (!nullToAbsent || mood != null) {
+      map['mood'] = Variable<int>(mood);
+    }
+    if (!nullToAbsent || energy != null) {
+      map['energy'] = Variable<int>(energy);
+    }
+    return map;
+  }
+
+  FrontChangesCompanion toCompanion(bool nullToAbsent) {
+    return FrontChangesCompanion(
+      changeId: Value(changeId),
+      entryId: Value(entryId),
+      recordedAt: Value(recordedAt),
+      initial: Value(initial),
+      previousStatus: previousStatus == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousStatus),
+      previousMood: previousMood == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousMood),
+      previousEnergy: previousEnergy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousEnergy),
+      status: status == null && nullToAbsent
+          ? const Value.absent()
+          : Value(status),
+      mood: mood == null && nullToAbsent ? const Value.absent() : Value(mood),
+      energy: energy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(energy),
+    );
+  }
+
+  factory FrontChange.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FrontChange(
+      changeId: serializer.fromJson<int>(json['changeId']),
+      entryId: serializer.fromJson<int>(json['entryId']),
+      recordedAt: serializer.fromJson<DateTime>(json['recordedAt']),
+      initial: serializer.fromJson<bool>(json['initial']),
+      previousStatus: serializer.fromJson<String?>(json['previousStatus']),
+      previousMood: serializer.fromJson<int?>(json['previousMood']),
+      previousEnergy: serializer.fromJson<int?>(json['previousEnergy']),
+      status: serializer.fromJson<String?>(json['status']),
+      mood: serializer.fromJson<int?>(json['mood']),
+      energy: serializer.fromJson<int?>(json['energy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'changeId': serializer.toJson<int>(changeId),
+      'entryId': serializer.toJson<int>(entryId),
+      'recordedAt': serializer.toJson<DateTime>(recordedAt),
+      'initial': serializer.toJson<bool>(initial),
+      'previousStatus': serializer.toJson<String?>(previousStatus),
+      'previousMood': serializer.toJson<int?>(previousMood),
+      'previousEnergy': serializer.toJson<int?>(previousEnergy),
+      'status': serializer.toJson<String?>(status),
+      'mood': serializer.toJson<int?>(mood),
+      'energy': serializer.toJson<int?>(energy),
+    };
+  }
+
+  FrontChange copyWith({
+    int? changeId,
+    int? entryId,
+    DateTime? recordedAt,
+    bool? initial,
+    Value<String?> previousStatus = const Value.absent(),
+    Value<int?> previousMood = const Value.absent(),
+    Value<int?> previousEnergy = const Value.absent(),
+    Value<String?> status = const Value.absent(),
+    Value<int?> mood = const Value.absent(),
+    Value<int?> energy = const Value.absent(),
+  }) => FrontChange(
+    changeId: changeId ?? this.changeId,
+    entryId: entryId ?? this.entryId,
+    recordedAt: recordedAt ?? this.recordedAt,
+    initial: initial ?? this.initial,
+    previousStatus: previousStatus.present
+        ? previousStatus.value
+        : this.previousStatus,
+    previousMood: previousMood.present ? previousMood.value : this.previousMood,
+    previousEnergy: previousEnergy.present
+        ? previousEnergy.value
+        : this.previousEnergy,
+    status: status.present ? status.value : this.status,
+    mood: mood.present ? mood.value : this.mood,
+    energy: energy.present ? energy.value : this.energy,
+  );
+  FrontChange copyWithCompanion(FrontChangesCompanion data) {
+    return FrontChange(
+      changeId: data.changeId.present ? data.changeId.value : this.changeId,
+      entryId: data.entryId.present ? data.entryId.value : this.entryId,
+      recordedAt: data.recordedAt.present
+          ? data.recordedAt.value
+          : this.recordedAt,
+      initial: data.initial.present ? data.initial.value : this.initial,
+      previousStatus: data.previousStatus.present
+          ? data.previousStatus.value
+          : this.previousStatus,
+      previousMood: data.previousMood.present
+          ? data.previousMood.value
+          : this.previousMood,
+      previousEnergy: data.previousEnergy.present
+          ? data.previousEnergy.value
+          : this.previousEnergy,
+      status: data.status.present ? data.status.value : this.status,
+      mood: data.mood.present ? data.mood.value : this.mood,
+      energy: data.energy.present ? data.energy.value : this.energy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FrontChange(')
+          ..write('changeId: $changeId, ')
+          ..write('entryId: $entryId, ')
+          ..write('recordedAt: $recordedAt, ')
+          ..write('initial: $initial, ')
+          ..write('previousStatus: $previousStatus, ')
+          ..write('previousMood: $previousMood, ')
+          ..write('previousEnergy: $previousEnergy, ')
+          ..write('status: $status, ')
+          ..write('mood: $mood, ')
+          ..write('energy: $energy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    changeId,
+    entryId,
+    recordedAt,
+    initial,
+    previousStatus,
+    previousMood,
+    previousEnergy,
+    status,
+    mood,
+    energy,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FrontChange &&
+          other.changeId == this.changeId &&
+          other.entryId == this.entryId &&
+          other.recordedAt == this.recordedAt &&
+          other.initial == this.initial &&
+          other.previousStatus == this.previousStatus &&
+          other.previousMood == this.previousMood &&
+          other.previousEnergy == this.previousEnergy &&
+          other.status == this.status &&
+          other.mood == this.mood &&
+          other.energy == this.energy);
+}
+
+class FrontChangesCompanion extends UpdateCompanion<FrontChange> {
+  final Value<int> changeId;
+  final Value<int> entryId;
+  final Value<DateTime> recordedAt;
+  final Value<bool> initial;
+  final Value<String?> previousStatus;
+  final Value<int?> previousMood;
+  final Value<int?> previousEnergy;
+  final Value<String?> status;
+  final Value<int?> mood;
+  final Value<int?> energy;
+  const FrontChangesCompanion({
+    this.changeId = const Value.absent(),
+    this.entryId = const Value.absent(),
+    this.recordedAt = const Value.absent(),
+    this.initial = const Value.absent(),
+    this.previousStatus = const Value.absent(),
+    this.previousMood = const Value.absent(),
+    this.previousEnergy = const Value.absent(),
+    this.status = const Value.absent(),
+    this.mood = const Value.absent(),
+    this.energy = const Value.absent(),
+  });
+  FrontChangesCompanion.insert({
+    this.changeId = const Value.absent(),
+    required int entryId,
+    this.recordedAt = const Value.absent(),
+    this.initial = const Value.absent(),
+    this.previousStatus = const Value.absent(),
+    this.previousMood = const Value.absent(),
+    this.previousEnergy = const Value.absent(),
+    this.status = const Value.absent(),
+    this.mood = const Value.absent(),
+    this.energy = const Value.absent(),
+  }) : entryId = Value(entryId);
+  static Insertable<FrontChange> custom({
+    Expression<int>? changeId,
+    Expression<int>? entryId,
+    Expression<DateTime>? recordedAt,
+    Expression<bool>? initial,
+    Expression<String>? previousStatus,
+    Expression<int>? previousMood,
+    Expression<int>? previousEnergy,
+    Expression<String>? status,
+    Expression<int>? mood,
+    Expression<int>? energy,
+  }) {
+    return RawValuesInsertable({
+      if (changeId != null) 'change_id': changeId,
+      if (entryId != null) 'entry_id': entryId,
+      if (recordedAt != null) 'recorded_at': recordedAt,
+      if (initial != null) 'initial': initial,
+      if (previousStatus != null) 'previous_status': previousStatus,
+      if (previousMood != null) 'previous_mood': previousMood,
+      if (previousEnergy != null) 'previous_energy': previousEnergy,
+      if (status != null) 'status': status,
+      if (mood != null) 'mood': mood,
+      if (energy != null) 'energy': energy,
+    });
+  }
+
+  FrontChangesCompanion copyWith({
+    Value<int>? changeId,
+    Value<int>? entryId,
+    Value<DateTime>? recordedAt,
+    Value<bool>? initial,
+    Value<String?>? previousStatus,
+    Value<int?>? previousMood,
+    Value<int?>? previousEnergy,
+    Value<String?>? status,
+    Value<int?>? mood,
+    Value<int?>? energy,
+  }) {
+    return FrontChangesCompanion(
+      changeId: changeId ?? this.changeId,
+      entryId: entryId ?? this.entryId,
+      recordedAt: recordedAt ?? this.recordedAt,
+      initial: initial ?? this.initial,
+      previousStatus: previousStatus ?? this.previousStatus,
+      previousMood: previousMood ?? this.previousMood,
+      previousEnergy: previousEnergy ?? this.previousEnergy,
+      status: status ?? this.status,
+      mood: mood ?? this.mood,
+      energy: energy ?? this.energy,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (changeId.present) {
+      map['change_id'] = Variable<int>(changeId.value);
+    }
+    if (entryId.present) {
+      map['entry_id'] = Variable<int>(entryId.value);
+    }
+    if (recordedAt.present) {
+      map['recorded_at'] = Variable<DateTime>(recordedAt.value);
+    }
+    if (initial.present) {
+      map['initial'] = Variable<bool>(initial.value);
+    }
+    if (previousStatus.present) {
+      map['previous_status'] = Variable<String>(previousStatus.value);
+    }
+    if (previousMood.present) {
+      map['previous_mood'] = Variable<int>(previousMood.value);
+    }
+    if (previousEnergy.present) {
+      map['previous_energy'] = Variable<int>(previousEnergy.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (mood.present) {
+      map['mood'] = Variable<int>(mood.value);
+    }
+    if (energy.present) {
+      map['energy'] = Variable<int>(energy.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FrontChangesCompanion(')
+          ..write('changeId: $changeId, ')
+          ..write('entryId: $entryId, ')
+          ..write('recordedAt: $recordedAt, ')
+          ..write('initial: $initial, ')
+          ..write('previousStatus: $previousStatus, ')
+          ..write('previousMood: $previousMood, ')
+          ..write('previousEnergy: $previousEnergy, ')
+          ..write('status: $status, ')
+          ..write('mood: $mood, ')
+          ..write('energy: $energy')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7605,10 +8842,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $RelationshipMembersTable(this);
   late final $RelationshipNotesTable relationshipNotes =
       $RelationshipNotesTable(this);
+  late final $DirectRelationshipsTable directRelationships =
+      $DirectRelationshipsTable(this);
   late final $ChatRoomsTable chatRooms = $ChatRoomsTable(this);
   late final $ChatMessagesTable chatMessages = $ChatMessagesTable(this);
   late final $AlterTemplatesTable alterTemplates = $AlterTemplatesTable(this);
   late final $TextTemplatesTable textTemplates = $TextTemplatesTable(this);
+  late final $FrontChangesTable frontChanges = $FrontChangesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7627,15 +8867,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     relationshipGroups,
     relationshipMembers,
     relationshipNotes,
+    directRelationships,
     chatRooms,
     chatMessages,
     alterTemplates,
     textTemplates,
+    frontChanges,
   ];
 }
 
 typedef $$SystemTableTableCreateCompanionBuilder =
     SystemTableCompanion Function({
+      Value<String?> status,
       Value<int> systemId,
       required String name,
       Value<String?> description,
@@ -7644,6 +8887,7 @@ typedef $$SystemTableTableCreateCompanionBuilder =
     });
 typedef $$SystemTableTableUpdateCompanionBuilder =
     SystemTableCompanion Function({
+      Value<String?> status,
       Value<int> systemId,
       Value<String> name,
       Value<String?> description,
@@ -7756,6 +9000,36 @@ final class $$SystemTableTableReferences
     );
   }
 
+  static MultiTypedResultKey<
+    $DirectRelationshipsTable,
+    List<DirectRelationship>
+  >
+  _directRelationshipsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.directRelationships,
+        aliasName: $_aliasNameGenerator(
+          db.systemTable.systemId,
+          db.directRelationships.systemId,
+        ),
+      );
+
+  $$DirectRelationshipsTableProcessedTableManager get directRelationshipsRefs {
+    final manager =
+        $$DirectRelationshipsTableTableManager(
+          $_db,
+          $_db.directRelationships,
+        ).filter(
+          (f) => f.systemId.systemId.sqlEquals($_itemColumn<int>('system_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _directRelationshipsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$ChatRoomsTable, List<ChatRoom>>
   _chatRoomsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.chatRooms,
@@ -7807,6 +9081,11 @@ class $$SystemTableTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get systemId => $composableBuilder(
     column: $table.systemId,
     builder: (column) => ColumnFilters(column),
@@ -7957,6 +9236,31 @@ class $$SystemTableTableFilterComposer
     return f(composer);
   }
 
+  Expression<bool> directRelationshipsRefs(
+    Expression<bool> Function($$DirectRelationshipsTableFilterComposer f) f,
+  ) {
+    final $$DirectRelationshipsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.systemId,
+      referencedTable: $db.directRelationships,
+      getReferencedColumn: (t) => t.systemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DirectRelationshipsTableFilterComposer(
+            $db: $db,
+            $table: $db.directRelationships,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<bool> chatRoomsRefs(
     Expression<bool> Function($$ChatRoomsTableFilterComposer f) f,
   ) {
@@ -8017,6 +9321,11 @@ class $$SystemTableTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get systemId => $composableBuilder(
     column: $table.systemId,
     builder: (column) => ColumnOrderings(column),
@@ -8052,6 +9361,9 @@ class $$SystemTableTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
   GeneratedColumn<int> get systemId =>
       $composableBuilder(column: $table.systemId, builder: (column) => column);
 
@@ -8194,6 +9506,32 @@ class $$SystemTableTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> directRelationshipsRefs<T extends Object>(
+    Expression<T> Function($$DirectRelationshipsTableAnnotationComposer a) f,
+  ) {
+    final $$DirectRelationshipsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.systemId,
+          referencedTable: $db.directRelationships,
+          getReferencedColumn: (t) => t.systemId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$DirectRelationshipsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.directRelationships,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> chatRoomsRefs<T extends Object>(
     Expression<T> Function($$ChatRoomsTableAnnotationComposer a) f,
   ) {
@@ -8264,6 +9602,7 @@ class $$SystemTableTableTableManager
             bool tagsRefs,
             bool frontEntriesRefs,
             bool journalEntriesRefs,
+            bool directRelationshipsRefs,
             bool chatRoomsRefs,
             bool chatMessagesRefs,
           })
@@ -8281,12 +9620,14 @@ class $$SystemTableTableTableManager
               $$SystemTableTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<String?> status = const Value.absent(),
                 Value<int> systemId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String?> description = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => SystemTableCompanion(
+                status: status,
                 systemId: systemId,
                 name: name,
                 description: description,
@@ -8295,12 +9636,14 @@ class $$SystemTableTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<String?> status = const Value.absent(),
                 Value<int> systemId = const Value.absent(),
                 required String name,
                 Value<String?> description = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => SystemTableCompanion.insert(
+                status: status,
                 systemId: systemId,
                 name: name,
                 description: description,
@@ -8322,6 +9665,7 @@ class $$SystemTableTableTableManager
                 tagsRefs = false,
                 frontEntriesRefs = false,
                 journalEntriesRefs = false,
+                directRelationshipsRefs = false,
                 chatRoomsRefs = false,
                 chatMessagesRefs = false,
               }) {
@@ -8333,6 +9677,7 @@ class $$SystemTableTableTableManager
                     if (tagsRefs) db.tags,
                     if (frontEntriesRefs) db.frontEntries,
                     if (journalEntriesRefs) db.journalEntries,
+                    if (directRelationshipsRefs) db.directRelationships,
                     if (chatRoomsRefs) db.chatRooms,
                     if (chatMessagesRefs) db.chatMessages,
                   ],
@@ -8444,6 +9789,27 @@ class $$SystemTableTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (directRelationshipsRefs)
+                        await $_getPrefetchedData<
+                          SystemTableData,
+                          $SystemTableTable,
+                          DirectRelationship
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SystemTableTableReferences
+                              ._directRelationshipsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SystemTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).directRelationshipsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.systemId == item.systemId,
+                              ),
+                          typedResults: items,
+                        ),
                       if (chatRoomsRefs)
                         await $_getPrefetchedData<
                           SystemTableData,
@@ -8512,6 +9878,7 @@ typedef $$SystemTableTableProcessedTableManager =
         bool tagsRefs,
         bool frontEntriesRefs,
         bool journalEntriesRefs,
+        bool directRelationshipsRefs,
         bool chatRoomsRefs,
         bool chatMessagesRefs,
       })
@@ -9435,6 +10802,67 @@ final class $$AltersTableReferences
     );
   }
 
+  static MultiTypedResultKey<
+    $DirectRelationshipsTable,
+    List<DirectRelationship>
+  >
+  _outgoingRelationshipsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.directRelationships,
+        aliasName: $_aliasNameGenerator(
+          db.alters.alterId,
+          db.directRelationships.fromAlterId,
+        ),
+      );
+
+  $$DirectRelationshipsTableProcessedTableManager get outgoingRelationships {
+    final manager =
+        $$DirectRelationshipsTableTableManager(
+          $_db,
+          $_db.directRelationships,
+        ).filter(
+          (f) =>
+              f.fromAlterId.alterId.sqlEquals($_itemColumn<int>('alter_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _outgoingRelationshipsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $DirectRelationshipsTable,
+    List<DirectRelationship>
+  >
+  _incomingRelationshipsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.directRelationships,
+        aliasName: $_aliasNameGenerator(
+          db.alters.alterId,
+          db.directRelationships.toAlterId,
+        ),
+      );
+
+  $$DirectRelationshipsTableProcessedTableManager get incomingRelationships {
+    final manager =
+        $$DirectRelationshipsTableTableManager(
+          $_db,
+          $_db.directRelationships,
+        ).filter(
+          (f) => f.toAlterId.alterId.sqlEquals($_itemColumn<int>('alter_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _incomingRelationshipsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$ChatMessagesTable, List<ChatMessage>>
   _chatMessagesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.chatMessages,
@@ -9670,6 +11098,56 @@ class $$AltersTableFilterComposer
           }) => $$JournalEntriesTableFilterComposer(
             $db: $db,
             $table: $db.journalEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> outgoingRelationships(
+    Expression<bool> Function($$DirectRelationshipsTableFilterComposer f) f,
+  ) {
+    final $$DirectRelationshipsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.alterId,
+      referencedTable: $db.directRelationships,
+      getReferencedColumn: (t) => t.fromAlterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DirectRelationshipsTableFilterComposer(
+            $db: $db,
+            $table: $db.directRelationships,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> incomingRelationships(
+    Expression<bool> Function($$DirectRelationshipsTableFilterComposer f) f,
+  ) {
+    final $$DirectRelationshipsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.alterId,
+      referencedTable: $db.directRelationships,
+      getReferencedColumn: (t) => t.toAlterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DirectRelationshipsTableFilterComposer(
+            $db: $db,
+            $table: $db.directRelationships,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -10038,6 +11516,58 @@ class $$AltersTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> outgoingRelationships<T extends Object>(
+    Expression<T> Function($$DirectRelationshipsTableAnnotationComposer a) f,
+  ) {
+    final $$DirectRelationshipsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.alterId,
+          referencedTable: $db.directRelationships,
+          getReferencedColumn: (t) => t.fromAlterId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$DirectRelationshipsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.directRelationships,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> incomingRelationships<T extends Object>(
+    Expression<T> Function($$DirectRelationshipsTableAnnotationComposer a) f,
+  ) {
+    final $$DirectRelationshipsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.alterId,
+          referencedTable: $db.directRelationships,
+          getReferencedColumn: (t) => t.toAlterId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$DirectRelationshipsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.directRelationships,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> chatMessagesRefs<T extends Object>(
     Expression<T> Function($$ChatMessagesTableAnnotationComposer a) f,
   ) {
@@ -10084,6 +11614,8 @@ class $$AltersTableTableManager
             bool alterSubsystemsRefs,
             bool frontEntriesRefs,
             bool journalEntriesRefs,
+            bool outgoingRelationships,
+            bool incomingRelationships,
             bool chatMessagesRefs,
           })
         > {
@@ -10184,6 +11716,8 @@ class $$AltersTableTableManager
                 alterSubsystemsRefs = false,
                 frontEntriesRefs = false,
                 journalEntriesRefs = false,
+                outgoingRelationships = false,
+                incomingRelationships = false,
                 chatMessagesRefs = false,
               }) {
                 return PrefetchHooks(
@@ -10193,6 +11727,8 @@ class $$AltersTableTableManager
                     if (alterSubsystemsRefs) db.alterSubsystems,
                     if (frontEntriesRefs) db.frontEntries,
                     if (journalEntriesRefs) db.journalEntries,
+                    if (outgoingRelationships) db.directRelationships,
+                    if (incomingRelationships) db.directRelationships,
                     if (chatMessagesRefs) db.chatMessages,
                   ],
                   addJoins:
@@ -10326,6 +11862,48 @@ class $$AltersTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (outgoingRelationships)
+                        await $_getPrefetchedData<
+                          Alter,
+                          $AltersTable,
+                          DirectRelationship
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AltersTableReferences
+                              ._outgoingRelationshipsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AltersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).outgoingRelationships,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.fromAlterId == item.alterId,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (incomingRelationships)
+                        await $_getPrefetchedData<
+                          Alter,
+                          $AltersTable,
+                          DirectRelationship
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AltersTableReferences
+                              ._incomingRelationshipsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AltersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).incomingRelationships,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.toAlterId == item.alterId,
+                              ),
+                          typedResults: items,
+                        ),
                       if (chatMessagesRefs)
                         await $_getPrefetchedData<
                           Alter,
@@ -10374,6 +11952,8 @@ typedef $$AltersTableProcessedTableManager =
         bool alterSubsystemsRefs,
         bool frontEntriesRefs,
         bool journalEntriesRefs,
+        bool outgoingRelationships,
+        bool incomingRelationships,
         bool chatMessagesRefs,
       })
     >;
@@ -11630,6 +13210,27 @@ final class $$FrontEntriesTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static MultiTypedResultKey<$FrontChangesTable, List<FrontChange>>
+  _frontChangesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.frontChanges,
+    aliasName: $_aliasNameGenerator(
+      db.frontEntries.entryId,
+      db.frontChanges.entryId,
+    ),
+  );
+
+  $$FrontChangesTableProcessedTableManager get frontChangesRefs {
+    final manager = $$FrontChangesTableTableManager($_db, $_db.frontChanges)
+        .filter(
+          (f) => f.entryId.entryId.sqlEquals($_itemColumn<int>('entry_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(_frontChangesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$FrontEntriesTableFilterComposer
@@ -11725,6 +13326,31 @@ class $$FrontEntriesTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> frontChangesRefs(
+    Expression<bool> Function($$FrontChangesTableFilterComposer f) f,
+  ) {
+    final $$FrontChangesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entryId,
+      referencedTable: $db.frontChanges,
+      getReferencedColumn: (t) => t.entryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FrontChangesTableFilterComposer(
+            $db: $db,
+            $table: $db.frontChanges,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -11904,6 +13530,31 @@ class $$FrontEntriesTableAnnotationComposer
     );
     return composer;
   }
+
+  Expression<T> frontChangesRefs<T extends Object>(
+    Expression<T> Function($$FrontChangesTableAnnotationComposer a) f,
+  ) {
+    final $$FrontChangesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entryId,
+      referencedTable: $db.frontChanges,
+      getReferencedColumn: (t) => t.entryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FrontChangesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.frontChanges,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$FrontEntriesTableTableManager
@@ -11919,7 +13570,11 @@ class $$FrontEntriesTableTableManager
           $$FrontEntriesTableUpdateCompanionBuilder,
           (FrontEntry, $$FrontEntriesTableReferences),
           FrontEntry,
-          PrefetchHooks Function({bool systemId, bool alterId})
+          PrefetchHooks Function({
+            bool systemId,
+            bool alterId,
+            bool frontChangesRefs,
+          })
         > {
   $$FrontEntriesTableTableManager(_$AppDatabase db, $FrontEntriesTable table)
     : super(
@@ -11988,60 +13643,89 @@ class $$FrontEntriesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({systemId = false, alterId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (systemId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.systemId,
-                                referencedTable: $$FrontEntriesTableReferences
-                                    ._systemIdTable(db),
-                                referencedColumn: $$FrontEntriesTableReferences
-                                    ._systemIdTable(db)
-                                    .systemId,
-                              )
-                              as T;
-                    }
-                    if (alterId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.alterId,
-                                referencedTable: $$FrontEntriesTableReferences
-                                    ._alterIdTable(db),
-                                referencedColumn: $$FrontEntriesTableReferences
-                                    ._alterIdTable(db)
-                                    .alterId,
-                              )
-                              as T;
-                    }
+          prefetchHooksCallback:
+              ({systemId = false, alterId = false, frontChangesRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (frontChangesRefs) db.frontChanges,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (systemId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.systemId,
+                                    referencedTable:
+                                        $$FrontEntriesTableReferences
+                                            ._systemIdTable(db),
+                                    referencedColumn:
+                                        $$FrontEntriesTableReferences
+                                            ._systemIdTable(db)
+                                            .systemId,
+                                  )
+                                  as T;
+                        }
+                        if (alterId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.alterId,
+                                    referencedTable:
+                                        $$FrontEntriesTableReferences
+                                            ._alterIdTable(db),
+                                    referencedColumn:
+                                        $$FrontEntriesTableReferences
+                                            ._alterIdTable(db)
+                                            .alterId,
+                                  )
+                                  as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (frontChangesRefs)
+                        await $_getPrefetchedData<
+                          FrontEntry,
+                          $FrontEntriesTable,
+                          FrontChange
+                        >(
+                          currentTable: table,
+                          referencedTable: $$FrontEntriesTableReferences
+                              ._frontChangesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$FrontEntriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).frontChangesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.entryId == item.entryId,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -12058,10 +13742,15 @@ typedef $$FrontEntriesTableProcessedTableManager =
       $$FrontEntriesTableUpdateCompanionBuilder,
       (FrontEntry, $$FrontEntriesTableReferences),
       FrontEntry,
-      PrefetchHooks Function({bool systemId, bool alterId})
+      PrefetchHooks Function({
+        bool systemId,
+        bool alterId,
+        bool frontChangesRefs,
+      })
     >;
 typedef $$JournalEntriesTableCreateCompanionBuilder =
     JournalEntriesCompanion Function({
+      Value<bool> isPinned,
       Value<int> journalId,
       required int systemId,
       Value<int?> alterId,
@@ -12076,6 +13765,7 @@ typedef $$JournalEntriesTableCreateCompanionBuilder =
     });
 typedef $$JournalEntriesTableUpdateCompanionBuilder =
     JournalEntriesCompanion Function({
+      Value<bool> isPinned,
       Value<int> journalId,
       Value<int> systemId,
       Value<int?> alterId,
@@ -12169,6 +13859,11 @@ class $$JournalEntriesTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<bool> get isPinned => $composableBuilder(
+    column: $table.isPinned,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get journalId => $composableBuilder(
     column: $table.journalId,
     builder: (column) => ColumnFilters(column),
@@ -12295,6 +13990,11 @@ class $$JournalEntriesTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<bool> get isPinned => $composableBuilder(
+    column: $table.isPinned,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get journalId => $composableBuilder(
     column: $table.journalId,
     builder: (column) => ColumnOrderings(column),
@@ -12396,6 +14096,9 @@ class $$JournalEntriesTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<bool> get isPinned =>
+      $composableBuilder(column: $table.isPinned, builder: (column) => column);
+
   GeneratedColumn<int> get journalId =>
       $composableBuilder(column: $table.journalId, builder: (column) => column);
 
@@ -12533,6 +14236,7 @@ class $$JournalEntriesTableTableManager
               $$JournalEntriesTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<bool> isPinned = const Value.absent(),
                 Value<int> journalId = const Value.absent(),
                 Value<int> systemId = const Value.absent(),
                 Value<int?> alterId = const Value.absent(),
@@ -12545,6 +14249,7 @@ class $$JournalEntriesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => JournalEntriesCompanion(
+                isPinned: isPinned,
                 journalId: journalId,
                 systemId: systemId,
                 alterId: alterId,
@@ -12559,6 +14264,7 @@ class $$JournalEntriesTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<bool> isPinned = const Value.absent(),
                 Value<int> journalId = const Value.absent(),
                 required int systemId,
                 Value<int?> alterId = const Value.absent(),
@@ -12571,6 +14277,7 @@ class $$JournalEntriesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => JournalEntriesCompanion.insert(
+                isPinned: isPinned,
                 journalId: journalId,
                 systemId: systemId,
                 alterId: alterId,
@@ -13990,6 +15697,591 @@ typedef $$RelationshipNotesTableProcessedTableManager =
       RelationshipNote,
       PrefetchHooks Function()
     >;
+typedef $$DirectRelationshipsTableCreateCompanionBuilder =
+    DirectRelationshipsCompanion Function({
+      Value<int> relationshipId,
+      required int systemId,
+      required int fromAlterId,
+      required int toAlterId,
+      required String label,
+      Value<bool> mutual,
+      Value<String?> notes,
+      Value<DateTime> createdAt,
+    });
+typedef $$DirectRelationshipsTableUpdateCompanionBuilder =
+    DirectRelationshipsCompanion Function({
+      Value<int> relationshipId,
+      Value<int> systemId,
+      Value<int> fromAlterId,
+      Value<int> toAlterId,
+      Value<String> label,
+      Value<bool> mutual,
+      Value<String?> notes,
+      Value<DateTime> createdAt,
+    });
+
+final class $$DirectRelationshipsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $DirectRelationshipsTable,
+          DirectRelationship
+        > {
+  $$DirectRelationshipsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SystemTableTable _systemIdTable(_$AppDatabase db) =>
+      db.systemTable.createAlias(
+        $_aliasNameGenerator(
+          db.directRelationships.systemId,
+          db.systemTable.systemId,
+        ),
+      );
+
+  $$SystemTableTableProcessedTableManager get systemId {
+    final $_column = $_itemColumn<int>('system_id')!;
+
+    final manager = $$SystemTableTableTableManager(
+      $_db,
+      $_db.systemTable,
+    ).filter((f) => f.systemId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_systemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $AltersTable _fromAlterIdTable(_$AppDatabase db) =>
+      db.alters.createAlias(
+        $_aliasNameGenerator(
+          db.directRelationships.fromAlterId,
+          db.alters.alterId,
+        ),
+      );
+
+  $$AltersTableProcessedTableManager get fromAlterId {
+    final $_column = $_itemColumn<int>('from_alter_id')!;
+
+    final manager = $$AltersTableTableManager(
+      $_db,
+      $_db.alters,
+    ).filter((f) => f.alterId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_fromAlterIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $AltersTable _toAlterIdTable(_$AppDatabase db) =>
+      db.alters.createAlias(
+        $_aliasNameGenerator(
+          db.directRelationships.toAlterId,
+          db.alters.alterId,
+        ),
+      );
+
+  $$AltersTableProcessedTableManager get toAlterId {
+    final $_column = $_itemColumn<int>('to_alter_id')!;
+
+    final manager = $$AltersTableTableManager(
+      $_db,
+      $_db.alters,
+    ).filter((f) => f.alterId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_toAlterIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$DirectRelationshipsTableFilterComposer
+    extends Composer<_$AppDatabase, $DirectRelationshipsTable> {
+  $$DirectRelationshipsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get relationshipId => $composableBuilder(
+    column: $table.relationshipId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get mutual => $composableBuilder(
+    column: $table.mutual,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SystemTableTableFilterComposer get systemId {
+    final $$SystemTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.systemId,
+      referencedTable: $db.systemTable,
+      getReferencedColumn: (t) => t.systemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SystemTableTableFilterComposer(
+            $db: $db,
+            $table: $db.systemTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AltersTableFilterComposer get fromAlterId {
+    final $$AltersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.fromAlterId,
+      referencedTable: $db.alters,
+      getReferencedColumn: (t) => t.alterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AltersTableFilterComposer(
+            $db: $db,
+            $table: $db.alters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AltersTableFilterComposer get toAlterId {
+    final $$AltersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.toAlterId,
+      referencedTable: $db.alters,
+      getReferencedColumn: (t) => t.alterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AltersTableFilterComposer(
+            $db: $db,
+            $table: $db.alters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DirectRelationshipsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DirectRelationshipsTable> {
+  $$DirectRelationshipsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get relationshipId => $composableBuilder(
+    column: $table.relationshipId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get mutual => $composableBuilder(
+    column: $table.mutual,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SystemTableTableOrderingComposer get systemId {
+    final $$SystemTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.systemId,
+      referencedTable: $db.systemTable,
+      getReferencedColumn: (t) => t.systemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SystemTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.systemTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AltersTableOrderingComposer get fromAlterId {
+    final $$AltersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.fromAlterId,
+      referencedTable: $db.alters,
+      getReferencedColumn: (t) => t.alterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AltersTableOrderingComposer(
+            $db: $db,
+            $table: $db.alters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AltersTableOrderingComposer get toAlterId {
+    final $$AltersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.toAlterId,
+      referencedTable: $db.alters,
+      getReferencedColumn: (t) => t.alterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AltersTableOrderingComposer(
+            $db: $db,
+            $table: $db.alters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DirectRelationshipsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DirectRelationshipsTable> {
+  $$DirectRelationshipsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get relationshipId => $composableBuilder(
+    column: $table.relationshipId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<bool> get mutual =>
+      $composableBuilder(column: $table.mutual, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$SystemTableTableAnnotationComposer get systemId {
+    final $$SystemTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.systemId,
+      referencedTable: $db.systemTable,
+      getReferencedColumn: (t) => t.systemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SystemTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.systemTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AltersTableAnnotationComposer get fromAlterId {
+    final $$AltersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.fromAlterId,
+      referencedTable: $db.alters,
+      getReferencedColumn: (t) => t.alterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AltersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.alters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AltersTableAnnotationComposer get toAlterId {
+    final $$AltersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.toAlterId,
+      referencedTable: $db.alters,
+      getReferencedColumn: (t) => t.alterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AltersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.alters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DirectRelationshipsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DirectRelationshipsTable,
+          DirectRelationship,
+          $$DirectRelationshipsTableFilterComposer,
+          $$DirectRelationshipsTableOrderingComposer,
+          $$DirectRelationshipsTableAnnotationComposer,
+          $$DirectRelationshipsTableCreateCompanionBuilder,
+          $$DirectRelationshipsTableUpdateCompanionBuilder,
+          (DirectRelationship, $$DirectRelationshipsTableReferences),
+          DirectRelationship,
+          PrefetchHooks Function({
+            bool systemId,
+            bool fromAlterId,
+            bool toAlterId,
+          })
+        > {
+  $$DirectRelationshipsTableTableManager(
+    _$AppDatabase db,
+    $DirectRelationshipsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DirectRelationshipsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DirectRelationshipsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DirectRelationshipsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> relationshipId = const Value.absent(),
+                Value<int> systemId = const Value.absent(),
+                Value<int> fromAlterId = const Value.absent(),
+                Value<int> toAlterId = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<bool> mutual = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => DirectRelationshipsCompanion(
+                relationshipId: relationshipId,
+                systemId: systemId,
+                fromAlterId: fromAlterId,
+                toAlterId: toAlterId,
+                label: label,
+                mutual: mutual,
+                notes: notes,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> relationshipId = const Value.absent(),
+                required int systemId,
+                required int fromAlterId,
+                required int toAlterId,
+                required String label,
+                Value<bool> mutual = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => DirectRelationshipsCompanion.insert(
+                relationshipId: relationshipId,
+                systemId: systemId,
+                fromAlterId: fromAlterId,
+                toAlterId: toAlterId,
+                label: label,
+                mutual: mutual,
+                notes: notes,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$DirectRelationshipsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({systemId = false, fromAlterId = false, toAlterId = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (systemId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.systemId,
+                                    referencedTable:
+                                        $$DirectRelationshipsTableReferences
+                                            ._systemIdTable(db),
+                                    referencedColumn:
+                                        $$DirectRelationshipsTableReferences
+                                            ._systemIdTable(db)
+                                            .systemId,
+                                  )
+                                  as T;
+                        }
+                        if (fromAlterId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.fromAlterId,
+                                    referencedTable:
+                                        $$DirectRelationshipsTableReferences
+                                            ._fromAlterIdTable(db),
+                                    referencedColumn:
+                                        $$DirectRelationshipsTableReferences
+                                            ._fromAlterIdTable(db)
+                                            .alterId,
+                                  )
+                                  as T;
+                        }
+                        if (toAlterId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.toAlterId,
+                                    referencedTable:
+                                        $$DirectRelationshipsTableReferences
+                                            ._toAlterIdTable(db),
+                                    referencedColumn:
+                                        $$DirectRelationshipsTableReferences
+                                            ._toAlterIdTable(db)
+                                            .alterId,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$DirectRelationshipsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DirectRelationshipsTable,
+      DirectRelationship,
+      $$DirectRelationshipsTableFilterComposer,
+      $$DirectRelationshipsTableOrderingComposer,
+      $$DirectRelationshipsTableAnnotationComposer,
+      $$DirectRelationshipsTableCreateCompanionBuilder,
+      $$DirectRelationshipsTableUpdateCompanionBuilder,
+      (DirectRelationship, $$DirectRelationshipsTableReferences),
+      DirectRelationship,
+      PrefetchHooks Function({bool systemId, bool fromAlterId, bool toAlterId})
+    >;
 typedef $$ChatRoomsTableCreateCompanionBuilder =
     ChatRoomsCompanion Function({
       Value<int> roomId,
@@ -15174,6 +17466,599 @@ typedef $$AlterTemplatesTableProcessedTableManager =
       AlterTemplate,
       PrefetchHooks Function()
     >;
+typedef $$TextTemplatesTableCreateCompanionBuilder =
+    TextTemplatesCompanion Function({
+      Value<int> templateId,
+      required String name,
+      required String content,
+      Value<DateTime> createdAt,
+    });
+typedef $$TextTemplatesTableUpdateCompanionBuilder =
+    TextTemplatesCompanion Function({
+      Value<int> templateId,
+      Value<String> name,
+      Value<String> content,
+      Value<DateTime> createdAt,
+    });
+
+class $$TextTemplatesTableFilterComposer
+    extends Composer<_$AppDatabase, $TextTemplatesTable> {
+  $$TextTemplatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TextTemplatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $TextTemplatesTable> {
+  $$TextTemplatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TextTemplatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TextTemplatesTable> {
+  $$TextTemplatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$TextTemplatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TextTemplatesTable,
+          TextTemplate,
+          $$TextTemplatesTableFilterComposer,
+          $$TextTemplatesTableOrderingComposer,
+          $$TextTemplatesTableAnnotationComposer,
+          $$TextTemplatesTableCreateCompanionBuilder,
+          $$TextTemplatesTableUpdateCompanionBuilder,
+          (
+            TextTemplate,
+            BaseReferences<_$AppDatabase, $TextTemplatesTable, TextTemplate>,
+          ),
+          TextTemplate,
+          PrefetchHooks Function()
+        > {
+  $$TextTemplatesTableTableManager(_$AppDatabase db, $TextTemplatesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TextTemplatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TextTemplatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TextTemplatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> templateId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => TextTemplatesCompanion(
+                templateId: templateId,
+                name: name,
+                content: content,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> templateId = const Value.absent(),
+                required String name,
+                required String content,
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => TextTemplatesCompanion.insert(
+                templateId: templateId,
+                name: name,
+                content: content,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TextTemplatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TextTemplatesTable,
+      TextTemplate,
+      $$TextTemplatesTableFilterComposer,
+      $$TextTemplatesTableOrderingComposer,
+      $$TextTemplatesTableAnnotationComposer,
+      $$TextTemplatesTableCreateCompanionBuilder,
+      $$TextTemplatesTableUpdateCompanionBuilder,
+      (
+        TextTemplate,
+        BaseReferences<_$AppDatabase, $TextTemplatesTable, TextTemplate>,
+      ),
+      TextTemplate,
+      PrefetchHooks Function()
+    >;
+typedef $$FrontChangesTableCreateCompanionBuilder =
+    FrontChangesCompanion Function({
+      Value<int> changeId,
+      required int entryId,
+      Value<DateTime> recordedAt,
+      Value<bool> initial,
+      Value<String?> previousStatus,
+      Value<int?> previousMood,
+      Value<int?> previousEnergy,
+      Value<String?> status,
+      Value<int?> mood,
+      Value<int?> energy,
+    });
+typedef $$FrontChangesTableUpdateCompanionBuilder =
+    FrontChangesCompanion Function({
+      Value<int> changeId,
+      Value<int> entryId,
+      Value<DateTime> recordedAt,
+      Value<bool> initial,
+      Value<String?> previousStatus,
+      Value<int?> previousMood,
+      Value<int?> previousEnergy,
+      Value<String?> status,
+      Value<int?> mood,
+      Value<int?> energy,
+    });
+
+final class $$FrontChangesTableReferences
+    extends BaseReferences<_$AppDatabase, $FrontChangesTable, FrontChange> {
+  $$FrontChangesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $FrontEntriesTable _entryIdTable(_$AppDatabase db) =>
+      db.frontEntries.createAlias(
+        $_aliasNameGenerator(db.frontChanges.entryId, db.frontEntries.entryId),
+      );
+
+  $$FrontEntriesTableProcessedTableManager get entryId {
+    final $_column = $_itemColumn<int>('entry_id')!;
+
+    final manager = $$FrontEntriesTableTableManager(
+      $_db,
+      $_db.frontEntries,
+    ).filter((f) => f.entryId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_entryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$FrontChangesTableFilterComposer
+    extends Composer<_$AppDatabase, $FrontChangesTable> {
+  $$FrontChangesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get changeId => $composableBuilder(
+    column: $table.changeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get initial => $composableBuilder(
+    column: $table.initial,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get previousStatus => $composableBuilder(
+    column: $table.previousStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get previousMood => $composableBuilder(
+    column: $table.previousMood,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get previousEnergy => $composableBuilder(
+    column: $table.previousEnergy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get mood => $composableBuilder(
+    column: $table.mood,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get energy => $composableBuilder(
+    column: $table.energy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$FrontEntriesTableFilterComposer get entryId {
+    final $$FrontEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entryId,
+      referencedTable: $db.frontEntries,
+      getReferencedColumn: (t) => t.entryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FrontEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.frontEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$FrontChangesTableOrderingComposer
+    extends Composer<_$AppDatabase, $FrontChangesTable> {
+  $$FrontChangesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get changeId => $composableBuilder(
+    column: $table.changeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get initial => $composableBuilder(
+    column: $table.initial,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get previousStatus => $composableBuilder(
+    column: $table.previousStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get previousMood => $composableBuilder(
+    column: $table.previousMood,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get previousEnergy => $composableBuilder(
+    column: $table.previousEnergy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get mood => $composableBuilder(
+    column: $table.mood,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get energy => $composableBuilder(
+    column: $table.energy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$FrontEntriesTableOrderingComposer get entryId {
+    final $$FrontEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entryId,
+      referencedTable: $db.frontEntries,
+      getReferencedColumn: (t) => t.entryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FrontEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.frontEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$FrontChangesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FrontChangesTable> {
+  $$FrontChangesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get changeId =>
+      $composableBuilder(column: $table.changeId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get initial =>
+      $composableBuilder(column: $table.initial, builder: (column) => column);
+
+  GeneratedColumn<String> get previousStatus => $composableBuilder(
+    column: $table.previousStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get previousMood => $composableBuilder(
+    column: $table.previousMood,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get previousEnergy => $composableBuilder(
+    column: $table.previousEnergy,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get mood =>
+      $composableBuilder(column: $table.mood, builder: (column) => column);
+
+  GeneratedColumn<int> get energy =>
+      $composableBuilder(column: $table.energy, builder: (column) => column);
+
+  $$FrontEntriesTableAnnotationComposer get entryId {
+    final $$FrontEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entryId,
+      referencedTable: $db.frontEntries,
+      getReferencedColumn: (t) => t.entryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FrontEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.frontEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$FrontChangesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FrontChangesTable,
+          FrontChange,
+          $$FrontChangesTableFilterComposer,
+          $$FrontChangesTableOrderingComposer,
+          $$FrontChangesTableAnnotationComposer,
+          $$FrontChangesTableCreateCompanionBuilder,
+          $$FrontChangesTableUpdateCompanionBuilder,
+          (FrontChange, $$FrontChangesTableReferences),
+          FrontChange,
+          PrefetchHooks Function({bool entryId})
+        > {
+  $$FrontChangesTableTableManager(_$AppDatabase db, $FrontChangesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FrontChangesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FrontChangesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FrontChangesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> changeId = const Value.absent(),
+                Value<int> entryId = const Value.absent(),
+                Value<DateTime> recordedAt = const Value.absent(),
+                Value<bool> initial = const Value.absent(),
+                Value<String?> previousStatus = const Value.absent(),
+                Value<int?> previousMood = const Value.absent(),
+                Value<int?> previousEnergy = const Value.absent(),
+                Value<String?> status = const Value.absent(),
+                Value<int?> mood = const Value.absent(),
+                Value<int?> energy = const Value.absent(),
+              }) => FrontChangesCompanion(
+                changeId: changeId,
+                entryId: entryId,
+                recordedAt: recordedAt,
+                initial: initial,
+                previousStatus: previousStatus,
+                previousMood: previousMood,
+                previousEnergy: previousEnergy,
+                status: status,
+                mood: mood,
+                energy: energy,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> changeId = const Value.absent(),
+                required int entryId,
+                Value<DateTime> recordedAt = const Value.absent(),
+                Value<bool> initial = const Value.absent(),
+                Value<String?> previousStatus = const Value.absent(),
+                Value<int?> previousMood = const Value.absent(),
+                Value<int?> previousEnergy = const Value.absent(),
+                Value<String?> status = const Value.absent(),
+                Value<int?> mood = const Value.absent(),
+                Value<int?> energy = const Value.absent(),
+              }) => FrontChangesCompanion.insert(
+                changeId: changeId,
+                entryId: entryId,
+                recordedAt: recordedAt,
+                initial: initial,
+                previousStatus: previousStatus,
+                previousMood: previousMood,
+                previousEnergy: previousEnergy,
+                status: status,
+                mood: mood,
+                energy: energy,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$FrontChangesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({entryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (entryId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.entryId,
+                                referencedTable: $$FrontChangesTableReferences
+                                    ._entryIdTable(db),
+                                referencedColumn: $$FrontChangesTableReferences
+                                    ._entryIdTable(db)
+                                    .entryId,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$FrontChangesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FrontChangesTable,
+      FrontChange,
+      $$FrontChangesTableFilterComposer,
+      $$FrontChangesTableOrderingComposer,
+      $$FrontChangesTableAnnotationComposer,
+      $$FrontChangesTableCreateCompanionBuilder,
+      $$FrontChangesTableUpdateCompanionBuilder,
+      (FrontChange, $$FrontChangesTableReferences),
+      FrontChange,
+      PrefetchHooks Function({bool entryId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -15203,10 +18088,16 @@ class $AppDatabaseManager {
       $$RelationshipMembersTableTableManager(_db, _db.relationshipMembers);
   $$RelationshipNotesTableTableManager get relationshipNotes =>
       $$RelationshipNotesTableTableManager(_db, _db.relationshipNotes);
+  $$DirectRelationshipsTableTableManager get directRelationships =>
+      $$DirectRelationshipsTableTableManager(_db, _db.directRelationships);
   $$ChatRoomsTableTableManager get chatRooms =>
       $$ChatRoomsTableTableManager(_db, _db.chatRooms);
   $$ChatMessagesTableTableManager get chatMessages =>
       $$ChatMessagesTableTableManager(_db, _db.chatMessages);
   $$AlterTemplatesTableTableManager get alterTemplates =>
       $$AlterTemplatesTableTableManager(_db, _db.alterTemplates);
+  $$TextTemplatesTableTableManager get textTemplates =>
+      $$TextTemplatesTableTableManager(_db, _db.textTemplates);
+  $$FrontChangesTableTableManager get frontChanges =>
+      $$FrontChangesTableTableManager(_db, _db.frontChanges);
 }

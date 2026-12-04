@@ -23,6 +23,8 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
   _SetupStep _step = _SetupStep.enterCurrent;
   String _entered = '';
   String _firstPin = '';
+  String? _currentPin;
+  bool _busy = false;
   bool _hasError = false;
   String _errorMsg = '';
 
@@ -46,7 +48,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
   }
 
   void _onDigit(String d) {
-    if (_entered.length >= 6) return;
+    if (_busy || _entered.length >= 6) return;
     setState(() {
       _entered += d;
       _hasError = false;
@@ -55,60 +57,78 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
   }
 
   void _onDelete() {
-    if (_entered.isEmpty) return;
+    if (_busy || _entered.isEmpty) return;
     setState(() => _entered = _entered.substring(0, _entered.length - 1));
   }
 
   Future<void> _advance() async {
-    final a11y = context.watch<AccessibilityService>();
-    switch (_step) {
-      case _SetupStep.enterCurrent:
-        final ok = await PinService.instance.verifyPin(_entered);
-        if (ok) {
-          setState(() {
-            _step = _SetupStep.enterNew;
-            _entered = '';
-          });
-        } else {
-          setState(() {
-            _hasError = true;
-            _errorMsg = 'Incorrect PIN. Try again.';
-            _entered = '';
-          });
-        }
-        break;
+    if (_busy) return;
+    setState(() => _busy = true);
+    final a11y = context.read<AccessibilityService>();
+    try {
+      switch (_step) {
+        case _SetupStep.enterCurrent:
+          final ok = await PinService.instance.verifyPin(_entered);
+          if (!mounted) return;
+          if (ok) {
+            _currentPin = _entered;
+            setState(() {
+              _step = _SetupStep.enterNew;
+              _entered = '';
+            });
+          } else {
+            setState(() {
+              _hasError = true;
+              _errorMsg = 'Incorrect PIN. Try again.';
+              _entered = '';
+            });
+          }
+          break;
 
-      case _SetupStep.enterNew:
+        case _SetupStep.enterNew:
+          setState(() {
+            _firstPin = _entered;
+            _step = _SetupStep.confirmNew;
+            _entered = '';
+          });
+          break;
+
+        case _SetupStep.confirmNew:
+          if (_entered == _firstPin) {
+            await PinService.instance.setPin(_entered, currentPin: _currentPin);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Text('PIN saved successfully!'),
+                  backgroundColor: a11y.primaryColor,
+                ),
+              );
+              widget.onComplete?.call();
+              if (Navigator.canPop(context)) Navigator.pop(context);
+            }
+          } else {
+            setState(() {
+              _hasError = true;
+              _errorMsg = 'PINs don\'t match. Try again.';
+              _firstPin = '';
+              _step = _SetupStep.enterNew;
+              _entered = '';
+            });
+          }
+          break;
+      }
+    } catch (error) {
+      if (mounted) {
         setState(() {
-          _firstPin = _entered;
-          _step = _SetupStep.confirmNew;
+          _hasError = true;
+          _errorMsg = error is PinException
+              ? error.message
+              : 'Unable to save the PIN. Please try again.';
           _entered = '';
         });
-        break;
-
-      case _SetupStep.confirmNew:
-        if (_entered == _firstPin) {
-          await PinService.instance.setPin(_entered);
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: const Text('PIN saved successfully!'),
-                backgroundColor: a11y.primaryColor,
-              ),
-            );
-            widget.onComplete?.call();
-            if (Navigator.canPop(context)) Navigator.pop(context);
-          }
-        } else {
-          setState(() {
-            _hasError = true;
-            _errorMsg = 'PINs don\'t match. Try again.';
-            _firstPin = '';
-            _step = _SetupStep.enterNew;
-            _entered = '';
-          });
-        }
-        break;
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -129,64 +149,77 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
         iconTheme: IconThemeData(color: a11y.primaryColor),
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            const Spacer(flex: 2),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  children: [
+                    const Spacer(flex: 2),
 
-            Icon(Icons.lock_outline,
-                color: a11y.primaryColor, size: 44),
-            const SizedBox(height: 16),
-            Text(
-              _title,
-              style: TextStyle(
-                color: a11y.secondaryText,
-                fontSize: 16,
-              ),
-            ),
-
-            const SizedBox(height: 40),
-
-            // PIN dots
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(6, (i) {
-                final filled = i < _entered.length;
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: filled
-                        ? (_hasError
-                            ? Colors.redAccent
-                            : a11y.primaryColor)
-                        : a11y.cardBackground2,
-                    border: Border.all(
-                      color: filled
-                          ? Colors.transparent
-                          : a11y.dividerColor,
-                      width: 1.5,
+                    Icon(
+                      Icons.lock_outline,
+                      color: a11y.primaryColor,
+                      size: 44,
                     ),
-                  ));
-              }),
-            ),
+                    const SizedBox(height: 16),
+                    Text(
+                      _title,
+                      style: TextStyle(color: a11y.secondaryText, fontSize: 16),
+                    ),
 
-            if (_hasError) ...[
-              const SizedBox(height: 12),
-              Text(
-                _errorMsg,
-                style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                    const SizedBox(height: 40),
+
+                    // PIN dots
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(6, (i) {
+                        final filled = i < _entered.length;
+                        return Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: filled
+                                ? (_hasError
+                                      ? Colors.redAccent
+                                      : a11y.primaryColor)
+                                : a11y.cardBackground2,
+                            border: Border.all(
+                              color: filled
+                                  ? Colors.transparent
+                                  : a11y.dividerColor,
+                              width: 1.5,
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+
+                    if (_hasError) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _errorMsg,
+                        style: const TextStyle(
+                          color: Colors.redAccent,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+
+                    const Spacer(flex: 2),
+
+                    // Numpad
+                    _Numpad(onDigit: _onDigit, onDelete: _onDelete),
+
+                    const SizedBox(height: 48),
+                  ],
+                ),
               ),
-            ],
-
-            const Spacer(flex: 2),
-
-            // Numpad
-            _Numpad(onDigit: _onDigit, onDelete: _onDelete),
-
-            const SizedBox(height: 48),
-          ],
+            ),
+          ),
         ),
       ),
     );
@@ -194,8 +227,6 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
 }
 
 enum _SetupStep { enterCurrent, enterNew, confirmNew }
-
-// ── Numpad ─────────────────────────────────────────────────────────────────
 
 class _Numpad extends StatelessWidget {
   final void Function(String) onDigit;
@@ -228,18 +259,24 @@ class _Numpad extends StatelessWidget {
                     return _PadButton(
                       onTap: onDelete,
                       a11y: a11y,
-                      child: Icon(Icons.backspace_outlined,
-                          color: a11y.secondaryText, size: 22),
+                      child: Icon(
+                        Icons.backspace_outlined,
+                        color: a11y.secondaryText,
+                        size: 22,
+                      ),
                     );
                   }
                   return _PadButton(
                     onTap: () => onDigit(k),
                     a11y: a11y,
-                    child: Text(k,
-                        style: TextStyle(
-                            color: a11y.primaryText,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w600)),
+                    child: Text(
+                      k,
+                      style: TextStyle(
+                        color: a11y.primaryText,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   );
                 }).toList(),
               );

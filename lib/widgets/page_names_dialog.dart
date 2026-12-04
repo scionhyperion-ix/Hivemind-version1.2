@@ -91,29 +91,45 @@ class _PageNamesDialogState extends State<PageNamesDialog> {
                       Expanded(
                         child: TextField(
                           controller: _controllers[i],
-                          style:
-                              TextStyle(color: a11y.primaryText, fontSize: 14),
+                          style: TextStyle(
+                            color: a11y.primaryText,
+                            fontSize: 14,
+                          ),
                           decoration: InputDecoration(
                             hintText: page.defaultLabel,
                             contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                           ),
                           textCapitalization: TextCapitalization.words,
                           maxLength: 24,
                           // Hide the built-in character counter
-                          buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+                          buildCounter:
+                              (
+                                _, {
+                                required currentLength,
+                                required isFocused,
+                                maxLength,
+                              }) => null,
                         ),
                       ),
                       // Per-row reset button
                       IconButton(
-                        icon: Icon(Icons.restart_alt,
-                            size: 18, color: a11y.secondaryText),
+                        icon: Icon(
+                          Icons.restart_alt,
+                          size: 18,
+                          color: a11y.secondaryText,
+                        ),
                         tooltip: 'Reset to "${page.defaultLabel}"',
                         onPressed: () => setState(
-                            () => _controllers[i].text = page.defaultLabel),
+                          () => _controllers[i].text = page.defaultLabel,
+                        ),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(
-                            minWidth: 32, minHeight: 32),
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
                       ),
                     ],
                   );
@@ -126,17 +142,14 @@ class _PageNamesDialogState extends State<PageNamesDialog> {
       actions: [
         TextButton(
           onPressed: _resetAll,
-          child: Text('Reset all',
-              style: TextStyle(color: a11y.secondaryText)),
+          child: Text('Reset all', style: TextStyle(color: a11y.secondaryText)),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text('Cancel',
-              style: TextStyle(color: a11y.secondaryText)),
+          child: Text('Cancel', style: TextStyle(color: a11y.secondaryText)),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(
-              backgroundColor: a11y.primaryColor),
+          style: FilledButton.styleFrom(backgroundColor: a11y.primaryColor),
           onPressed: _save,
           child: const Text('Save'),
         ),

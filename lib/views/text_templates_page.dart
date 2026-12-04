@@ -5,7 +5,6 @@ import '../database/database.dart';
 import '../main.dart';
 import '../services/accessibility_service.dart';
 
-
 class TextTemplatesPage extends StatefulWidget {
   const TextTemplatesPage({super.key});
 
@@ -24,9 +23,9 @@ class _TextTemplatesPageState extends State<TextTemplatesPage> {
   }
 
   Future<void> _load() async {
-    final templates = await (db.select(db.textTemplates)
-          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
-        .get();
+    final templates = await (db.select(
+      db.textTemplates,
+    )..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).get();
     if (!mounted) return;
     setState(() {
       _templates = templates;
@@ -36,8 +35,9 @@ class _TextTemplatesPageState extends State<TextTemplatesPage> {
 
   Future<void> _openEditor({TextTemplate? existing}) async {
     final nameController = TextEditingController(text: existing?.name ?? '');
-    final contentController =
-        TextEditingController(text: existing?.content ?? '');
+    final contentController = TextEditingController(
+      text: existing?.content ?? '',
+    );
     final a11y = AccessibilityService.instance;
 
     await showModalBottomSheet(
@@ -70,11 +70,14 @@ class _TextTemplatesPageState extends State<TextTemplatesPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text(existing == null ? 'Add Template' : 'Edit Template',
-                  style: TextStyle(
-                      color: a11y.primaryText,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800)),
+              Text(
+                existing == null ? 'Add Template' : 'Edit Template',
+                style: TextStyle(
+                  color: a11y.primaryText,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const SizedBox(height: 20),
               TextField(
                 controller: nameController,
@@ -104,8 +107,9 @@ class _TextTemplatesPageState extends State<TextTemplatesPage> {
                 decoration: InputDecoration(
                   labelText: 'Content *',
                   hintText: 'The text that gets inserted...',
-                  hintStyle:
-                      TextStyle(color: a11y.secondaryText.withValues(alpha: 0.6)),
+                  hintStyle: TextStyle(
+                    color: a11y.secondaryText.withValues(alpha: 0.6),
+                  ),
                   labelStyle: TextStyle(color: a11y.secondaryText),
                   filled: true,
                   fillColor: a11y.cardBackground2,
@@ -123,27 +127,33 @@ class _TextTemplatesPageState extends State<TextTemplatesPage> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: (nameController.text.trim().isEmpty ||
+                  onPressed:
+                      (nameController.text.trim().isEmpty ||
                           contentController.text.trim().isEmpty)
                       ? null
                       : () async {
                           final name = nameController.text.trim();
                           final content = contentController.text.trim();
                           if (existing == null) {
-                            await db.into(db.textTemplates).insert(
+                            await db
+                                .into(db.textTemplates)
+                                .insert(
                                   TextTemplatesCompanion.insert(
                                     name: name,
                                     content: content,
                                   ),
                                 );
                           } else {
-                            await (db.update(db.textTemplates)
-                                  ..where((t) =>
-                                      t.templateId.equals(existing.templateId)))
-                                .write(TextTemplatesCompanion(
-                              name: Value(name),
-                              content: Value(content),
-                            ));
+                            await (db.update(db.textTemplates)..where(
+                                  (t) =>
+                                      t.templateId.equals(existing.templateId),
+                                ))
+                                .write(
+                                  TextTemplatesCompanion(
+                                    name: Value(name),
+                                    content: Value(content),
+                                  ),
+                                );
                           }
                           if (context.mounted) Navigator.pop(context);
                           await _load();
@@ -153,10 +163,13 @@ class _TextTemplatesPageState extends State<TextTemplatesPage> {
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                  child: Text(existing == null ? 'Add Template' : 'Save Changes',
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text(
+                    existing == null ? 'Add Template' : 'Save Changes',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
             ],
@@ -172,28 +185,33 @@ class _TextTemplatesPageState extends State<TextTemplatesPage> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: a11y.cardBackground,
-        title: Text('Delete Template',
-            style: TextStyle(color: a11y.primaryText)),
-        content: Text('Delete "${template.name}"?',
-            style: TextStyle(color: a11y.secondaryText)),
+        title: Text(
+          'Delete Template',
+          style: TextStyle(color: a11y.primaryText),
+        ),
+        content: Text(
+          'Delete "${template.name}"?',
+          style: TextStyle(color: a11y.secondaryText),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel',
-                style: TextStyle(color: a11y.secondaryText)),
+            child: Text('Cancel', style: TextStyle(color: a11y.secondaryText)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete',
-                style: TextStyle(color: Color(0xFFFF6B6B))),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Color(0xFFFF6B6B)),
+            ),
           ),
         ],
       ),
     );
     if (confirm == true) {
-      await (db.delete(db.textTemplates)
-            ..where((t) => t.templateId.equals(template.templateId)))
-          .go();
+      await (db.delete(
+        db.textTemplates,
+      )..where((t) => t.templateId.equals(template.templateId))).go();
       await _load();
     }
   }
@@ -217,66 +235,74 @@ class _TextTemplatesPageState extends State<TextTemplatesPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _templates.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.auto_awesome_outlined,
-                            color: a11y.secondaryText, size: 40),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No templates yet',
-                          style: TextStyle(
-                              color: a11y.primaryText,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 16),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Add reusable snippets of text here, then insert '
-                          'them anywhere with the "Use Template" button.',
-                          textAlign: TextAlign.center,
-                          style:
-                              TextStyle(color: a11y.secondaryText, fontSize: 13),
-                        ),
-                      ],
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_outlined,
+                      color: a11y.secondaryText,
+                      size: 40,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'No templates yet',
+                      style: TextStyle(
+                        color: a11y.primaryText,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Add reusable snippets of text here, then insert '
+                      'them anywhere with the "Use Template" button.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: a11y.secondaryText, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              itemCount: _templates.length,
+              itemBuilder: (context, i) {
+                final t = _templates[i];
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: a11y.cardBackground,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: ListTile(
+                    onTap: () => _openEditor(existing: t),
+                    title: Text(
+                      t.name,
+                      style: TextStyle(
+                        color: a11y.primaryText,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Text(
+                      t.content,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: a11y.secondaryText),
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Color(0xFFFF6B6B),
+                      ),
+                      onPressed: () => _delete(t),
                     ),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                  itemCount: _templates.length,
-                  itemBuilder: (context, i) {
-                    final t = _templates[i];
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(
-                        color: a11y.cardBackground,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: ListTile(
-                        onTap: () => _openEditor(existing: t),
-                        title: Text(t.name,
-                            style: TextStyle(
-                                color: a11y.primaryText,
-                                fontWeight: FontWeight.w700)),
-                        subtitle: Text(
-                          t.content,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: a11y.secondaryText),
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline,
-                              color: Color(0xFFFF6B6B)),
-                          onPressed: () => _delete(t),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                );
+              },
+            ),
     );
   }
 }

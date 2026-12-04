@@ -26,7 +26,9 @@ class MdToolbar extends StatelessWidget {
       return;
     }
     final selected = sel.textInside(text);
-    final replacement = selected.isEmpty ? '$before$placeholder$after' : '$before$selected$after';
+    final replacement = selected.isEmpty
+        ? '$before$placeholder$after'
+        : '$before$selected$after';
     final newText = text.replaceRange(sel.start, sel.end, replacement);
     final cursorPos = selected.isEmpty
         ? sel.start + before.length
@@ -45,7 +47,11 @@ class MdToolbar extends StatelessWidget {
     while (lineStart > 0 && text[lineStart - 1] != '\n') lineStart--;
     final line = text.substring(lineStart, pos);
     if (line.startsWith(prefix)) {
-      final newText = text.replaceRange(lineStart, lineStart + prefix.length, '');
+      final newText = text.replaceRange(
+        lineStart,
+        lineStart + prefix.length,
+        '',
+      );
       controller.value = TextEditingValue(
         text: newText,
         selection: TextSelection.collapsed(offset: pos - prefix.length),
@@ -63,7 +69,11 @@ class MdToolbar extends StatelessWidget {
     final sel = controller.selection;
     final text = controller.text;
     final pos = sel.isValid ? sel.start : text.length;
-    final newText = text.replaceRange(pos, sel.isValid ? sel.end : pos, snippet);
+    final newText = text.replaceRange(
+      pos,
+      sel.isValid ? sel.end : pos,
+      snippet,
+    );
     controller.value = TextEditingValue(
       text: newText,
       selection: TextSelection.collapsed(offset: pos + snippet.length),
@@ -76,10 +86,12 @@ class MdToolbar extends StatelessWidget {
     final selected = sel.isValid ? sel.textInside(text) : '';
     final snippet = selected.isEmpty ? '[link text](url)' : '[$selected](url)';
     final newText = text.replaceRange(
-        sel.isValid ? sel.start : text.length,
-        sel.isValid ? sel.end : text.length,
-        snippet);
-    final urlStart = (sel.isValid ? sel.start : text.length) + snippet.indexOf('url');
+      sel.isValid ? sel.start : text.length,
+      sel.isValid ? sel.end : text.length,
+      snippet,
+    );
+    final urlStart =
+        (sel.isValid ? sel.start : text.length) + snippet.indexOf('url');
     controller.value = TextEditingValue(
       text: newText,
       selection: TextSelection(
@@ -101,26 +113,34 @@ class MdToolbar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(Icons.add_a_photo_outlined,
-                  color: a11y.primaryColor),
-              title: Text('New photo',
-                  style: TextStyle(color: a11y.primaryText)),
-              subtitle: Text('Saved on your device',
-                  style: TextStyle(
-                      color: a11y.secondaryText, fontSize: 12)),
-              onTap: () =>
-                  Navigator.pop(sheetContext, _ImageSource.newPhoto),
+              leading: Icon(
+                Icons.add_a_photo_outlined,
+                color: a11y.primaryColor,
+              ),
+              title: Text(
+                'New photo',
+                style: TextStyle(color: a11y.primaryText),
+              ),
+              subtitle: Text(
+                'Saved on your device',
+                style: TextStyle(color: a11y.secondaryText, fontSize: 12),
+              ),
+              onTap: () => Navigator.pop(sheetContext, _ImageSource.newPhoto),
             ),
             ListTile(
-              leading: Icon(Icons.photo_library_outlined,
-                  color: a11y.primaryColor),
-              title: Text('Choose from local images',
-                  style: TextStyle(color: a11y.primaryText)),
-              subtitle: Text('Reuse an image already saved — no new slot used',
-                  style: TextStyle(
-                      color: a11y.secondaryText, fontSize: 12)),
-              onTap: () =>
-                  Navigator.pop(sheetContext, _ImageSource.existing),
+              leading: Icon(
+                Icons.photo_library_outlined,
+                color: a11y.primaryColor,
+              ),
+              title: Text(
+                'Choose from local images',
+                style: TextStyle(color: a11y.primaryText),
+              ),
+              subtitle: Text(
+                'Reuse an image already saved — no new slot used',
+                style: TextStyle(color: a11y.secondaryText, fontSize: 12),
+              ),
+              onTap: () => Navigator.pop(sheetContext, _ImageSource.existing),
             ),
           ],
         ),
@@ -141,9 +161,9 @@ class MdToolbar extends StatelessWidget {
 
     if (result.error != null) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(result.error!)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(result.error!)));
       }
       return;
     }
@@ -168,53 +188,108 @@ class MdToolbar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 4),
         children: [
-          _Btn(icon: Icons.format_bold, tooltip: 'Bold',
-              colour: colour, a11y: a11y,
-              onTap: () => _wrap('**', '**', placeholder: 'bold')),
-          _Btn(icon: Icons.format_italic, tooltip: 'Italic',
-              colour: colour, a11y: a11y,
-              onTap: () => _wrap('*', '*', placeholder: 'italic')),
-          _Btn(icon: Icons.format_strikethrough, tooltip: 'Strikethrough',
-              colour: colour, a11y: a11y,
-              onTap: () => _wrap('~~', '~~', placeholder: 'text')),
+          _Btn(
+            icon: Icons.format_bold,
+            tooltip: 'Bold',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _wrap('**', '**', placeholder: 'bold'),
+          ),
+          _Btn(
+            icon: Icons.format_italic,
+            tooltip: 'Italic',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _wrap('*', '*', placeholder: 'italic'),
+          ),
+          _Btn(
+            icon: Icons.format_strikethrough,
+            tooltip: 'Strikethrough',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _wrap('~~', '~~', placeholder: 'text'),
+          ),
           _Divider(a11y: a11y),
-          _Btn(icon: Icons.title, tooltip: 'Heading',
-              colour: colour, a11y: a11y,
-              onTap: () => _insertAtLineStart('## ')),
-          _Btn(icon: Icons.format_quote, tooltip: 'Blockquote',
-              colour: colour, a11y: a11y,
-              onTap: () => _insertAtLineStart('> ')),
+          _Btn(
+            icon: Icons.title,
+            tooltip: 'Heading',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _insertAtLineStart('## '),
+          ),
+          _Btn(
+            icon: Icons.format_quote,
+            tooltip: 'Blockquote',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _insertAtLineStart('> '),
+          ),
           _Divider(a11y: a11y),
-          _Btn(icon: Icons.format_list_bulleted, tooltip: 'Bullet list',
-              colour: colour, a11y: a11y,
-              onTap: () => _insertAtLineStart('- ')),
-          _Btn(icon: Icons.format_list_numbered, tooltip: 'Numbered list',
-              colour: colour, a11y: a11y,
-              onTap: () => _insertAtLineStart('1. ')),
-          _Btn(icon: Icons.checklist, tooltip: 'Task list item',
-              colour: colour, a11y: a11y,
-              onTap: () => _insertAtLineStart('- [ ] ')),
+          _Btn(
+            icon: Icons.format_list_bulleted,
+            tooltip: 'Bullet list',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _insertAtLineStart('- '),
+          ),
+          _Btn(
+            icon: Icons.format_list_numbered,
+            tooltip: 'Numbered list',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _insertAtLineStart('1. '),
+          ),
+          _Btn(
+            icon: Icons.checklist,
+            tooltip: 'Task list item',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _insertAtLineStart('- [ ] '),
+          ),
           _Divider(a11y: a11y),
-          _Btn(icon: Icons.link, tooltip: 'Link',
-              colour: colour, a11y: a11y,
-              onTap: _insertLink),
+          _Btn(
+            icon: Icons.link,
+            tooltip: 'Link',
+            colour: colour,
+            a11y: a11y,
+            onTap: _insertLink,
+          ),
           if (enableImages)
-            _Btn(icon: Icons.image_outlined,
-                tooltip: 'Insert image (saved on your device)',
-                colour: colour, a11y: a11y,
-                onTap: () => _insertImage(context)),
-          _Btn(icon: Icons.code, tooltip: 'Inline code',
-              colour: colour, a11y: a11y,
-              onTap: () => _wrap('`', '`', placeholder: 'code')),
-          _Btn(icon: Icons.horizontal_rule, tooltip: 'Divider',
-              colour: colour, a11y: a11y,
-              onTap: () => _insertAtCursor('\n---\n')),
-          _Btn(icon: Icons.format_align_center, tooltip: 'Center align (->text<-)',
-              colour: colour, a11y: a11y,
-              onTap: () => _wrap('->', '<-', placeholder: 'centered text')),
-          _Btn(icon: Icons.format_align_right, tooltip: 'Right align (->text->)',
-              colour: colour, a11y: a11y,
-              onTap: () => _wrap('->', '->', placeholder: 'right text')),
+            _Btn(
+              icon: Icons.image_outlined,
+              tooltip: 'Insert image (saved on your device)',
+              colour: colour,
+              a11y: a11y,
+              onTap: () => _insertImage(context),
+            ),
+          _Btn(
+            icon: Icons.code,
+            tooltip: 'Inline code',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _wrap('`', '`', placeholder: 'code'),
+          ),
+          _Btn(
+            icon: Icons.horizontal_rule,
+            tooltip: 'Divider',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _insertAtCursor('\n---\n'),
+          ),
+          _Btn(
+            icon: Icons.format_align_center,
+            tooltip: 'Center align (->text<-)',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _wrap('->', '<-', placeholder: 'centered text'),
+          ),
+          _Btn(
+            icon: Icons.format_align_right,
+            tooltip: 'Right align (->text->)',
+            colour: colour,
+            a11y: a11y,
+            onTap: () => _wrap('->', '->', placeholder: 'right text'),
+          ),
         ],
       ),
     );
